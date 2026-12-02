@@ -132,9 +132,19 @@ class TabIntpCompuMethod(CompuMethod):
     def __piecewise_linear_interpolate(self, x: int | float, range_samples: list[int | float],
                                        domain_samples: list[int | float]) -> float | None:
         for i in range(0, len(range_samples) - 1):
-            if (x0 := range_samples[i]) <= x and x <= (x1 := range_samples[i + 1]):
+            x0 = range_samples[i]
+            x1 = range_samples[i + 1]
+
+            # the samples are not necessarily ascending, e.g., the
+            # physical values of a table with a negative slope
+            if min(x0, x1) <= x and x <= max(x0, x1):
                 y0 = domain_samples[i]
                 y1 = domain_samples[i + 1]
+                if x0 == x1:
+                    # both samples are identical, i.e., there is
+                    # nothing to interpolate
+                    return y0
+
                 return y0 + (x - x0) * (y1 - y0) / (x1 - x0)
 
         return None
@@ -153,7 +163,7 @@ class TabIntpCompuMethod(CompuMethod):
 
         if result is None:
             odxraise(
-                f"Internal value {physical_value!r} must be inside the range"
+                f"Physical value {physical_value!r} must be inside the range"
                 f" [{min(self.physical_points)}, {max(self.physical_points)}]", EncodeError)
 
         res = self.internal_type.make_from(result)
