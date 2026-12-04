@@ -773,6 +773,67 @@ class TestTabIntpCompuMethod(unittest.TestCase):
         self.assertRaises(EncodeError, method.convert_physical_to_internal, -2)
         self.assertRaises(EncodeError, method.convert_physical_to_internal, 2.1)
 
+    @staticmethod
+    def _create_tab_intp_compumethod(points: list[tuple[int, int]]) -> TabIntpCompuMethod:
+        return TabIntpCompuMethod(
+            category=CompuCategory.TAB_INTP,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    lower_limit=Limit(value_raw=str(internal), value_type=DataType.A_INT32),
+                    compu_const=CompuConst(v=str(physical), data_type=DataType.A_INT32),
+                    domain_type=DataType.A_INT32,
+                    range_type=DataType.A_INT32) for internal, physical in points
+            ]),
+            internal_type=DataType.A_INT32,
+            physical_type=DataType.A_FLOAT32,
+        )
+
+    def test_tabintp_decreasing_physical_points(self) -> None:
+        # table with a negative slope, e.g., the characteristic curve
+        # of an NTC temperature sensor
+        method = self._create_tab_intp_compumethod([(0, 120), (100, 40), (200, -40)])
+
+        for internal, physical in [
+            (0, 120),
+            (50, 80),
+            (100, 40),
+            (150, 0),
+            (200, -40),
+        ]:
+            self.assertTrue(method.is_valid_internal_value(internal))
+            self.assertTrue(method.is_valid_physical_value(physical))
+            self.assertEqual(method.convert_internal_to_physical(internal), physical)
+            self.assertEqual(method.convert_physical_to_internal(physical), internal)
+
+        self.assertRaises(EncodeError, method.convert_physical_to_internal, -41)
+        self.assertRaises(EncodeError, method.convert_physical_to_internal, 121)
+
+    def test_tabintp_non_monotonic_physical_points(self) -> None:
+        # the first matching interval is used for values which occur
+        # more than once
+        method = self._create_tab_intp_compumethod([(0, 10), (10, 0), (20, 10)])
+
+        self.assertEqual(method.convert_internal_to_physical(5), 5)
+        self.assertEqual(method.convert_internal_to_physical(15), 5)
+        self.assertEqual(method.convert_physical_to_internal(10), 0)
+        self.assertEqual(method.convert_physical_to_internal(5), 5)
+        self.assertEqual(method.convert_physical_to_internal(0), 10)
+
+    def test_tabintp_identical_consecutive_points(self) -> None:
+        # the physical value does not change on the first segment
+        method = self._create_tab_intp_compumethod([(0, -40), (10, -40), (20, 120)])
+
+        self.assertEqual(method.convert_internal_to_physical(5), -40)
+        self.assertEqual(method.convert_physical_to_internal(-40), 0)
+        self.assertEqual(method.convert_physical_to_internal(40), 15)
+
+        # the internal value does not change on the first segment
+        method = self._create_tab_intp_compumethod([(0, 1), (0, 5), (10, 15)])
+
+        self.assertEqual(method.convert_internal_to_physical(0), 1)
+        self.assertEqual(method.convert_internal_to_physical(5), 10)
+        self.assertEqual(method.convert_physical_to_internal(15), 10)
+
     def test_read_odx(self) -> None:
         expected = self.tab_intp_compumethod
 
