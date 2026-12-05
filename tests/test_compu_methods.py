@@ -774,7 +774,9 @@ class TestTabIntpCompuMethod(unittest.TestCase):
         self.assertRaises(EncodeError, method.convert_physical_to_internal, 2.1)
 
     @staticmethod
-    def _create_tab_intp_compumethod(points: list[tuple[int, int]]) -> TabIntpCompuMethod:
+    def _create_tab_intp_compumethod(points: list[tuple[int, int]],
+                                     physical_type: DataType = DataType.A_FLOAT32
+                                    ) -> TabIntpCompuMethod:
         return TabIntpCompuMethod(
             category=CompuCategory.TAB_INTP,
             compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
@@ -785,7 +787,7 @@ class TestTabIntpCompuMethod(unittest.TestCase):
                     range_type=DataType.A_INT32) for internal, physical in points
             ]),
             internal_type=DataType.A_INT32,
-            physical_type=DataType.A_FLOAT32,
+            physical_type=physical_type,
         )
 
     def test_tabintp_decreasing_physical_points(self) -> None:
@@ -833,6 +835,36 @@ class TestTabIntpCompuMethod(unittest.TestCase):
         self.assertEqual(method.convert_internal_to_physical(0), 1)
         self.assertEqual(method.convert_internal_to_physical(5), 10)
         self.assertEqual(method.convert_physical_to_internal(15), 10)
+
+    def test_tabintp_rounds_to_integer_types(self) -> None:
+        # 0..1000 raw counts correspond to 0..10 V
+        method = TabIntpCompuMethod(
+            category=CompuCategory.TAB_INTP,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    lower_limit=Limit(value_raw=str(internal), value_type=DataType.A_UINT32),
+                    compu_const=CompuConst(v=str(physical), data_type=DataType.A_FLOAT64),
+                    domain_type=DataType.A_UINT32,
+                    range_type=DataType.A_FLOAT64)
+                for internal, physical in [(0, 0.0), (1000, 10.0)]
+            ]),
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_FLOAT64,
+        )
+
+        # the interpolated internal value for 2.01 V is
+        # 200.99999999999997, which must not be truncated to 200
+        self.assertEqual(method.convert_physical_to_internal(2.01), 201)
+        self.assertEqual(method.convert_physical_to_internal(8.03), 803)
+        for internal in range(1001):
+            physical = method.convert_internal_to_physical(internal)
+            self.assertEqual(method.convert_physical_to_internal(physical), internal)
+
+        # integer physical values are rounded as well
+        method = self._create_tab_intp_compumethod([(0, 0), (10, 3)], DataType.A_INT32)
+        self.assertEqual(method.convert_internal_to_physical(9), 3)
+        method = self._create_tab_intp_compumethod([(0, 0), (10, -3)], DataType.A_INT32)
+        self.assertEqual(method.convert_internal_to_physical(9), -3)
 
     def test_read_odx(self) -> None:
         expected = self.tab_intp_compumethod
