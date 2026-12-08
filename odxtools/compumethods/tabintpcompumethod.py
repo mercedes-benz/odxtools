@@ -165,6 +165,12 @@ class TabIntpCompuMethod(CompuMethod):
             odxraise(
                 f"Physical value {physical_value!r} must be inside the range"
                 f" [{min(self.physical_points)}, {max(self.physical_points)}]", EncodeError)
+            return None
+
+        if self.internal_type in [DataType.A_INT32, DataType.A_UINT32]:
+            # round to the nearest integer like the linear compu
+            # methods do instead of truncating the interpolated value
+            result = round(result)
 
         res = self.internal_type.make_from(result)
 
@@ -189,6 +195,9 @@ class TabIntpCompuMethod(CompuMethod):
                 f"Internal value {internal_value!r} must be inside the range"
                 f" [{min(self.internal_points)}, {max(self.internal_points)}]", DecodeError)
             return None
+
+        if self.physical_type in [DataType.A_INT32, DataType.A_UINT32]:
+            result = round(result)
 
         res = self.physical_type.make_from(result)
 
