@@ -285,6 +285,81 @@ class TestNamedItemList(unittest.TestCase):
         self.assertIs(foo.present, item)
         self.assertEqual(list(foo.keys()), ["present"])
 
+    def test_del_item_removes_alias(self) -> None:
+        hello = X("hello", 0)
+        world = X("world", 1)
+        foo = NamedItemList([hello, world])
+
+        del foo[0]
+
+        self.assertEqual(list(foo), [world])
+        self.assertEqual(list(foo.keys()), ["world"])
+        self.assertIsNone(foo.get("hello"))
+        with self.assertRaises(AttributeError):
+            _ = foo.hello
+        self.assertEqual(foo, NamedItemList([world]))
+
+    def test_del_slice_removes_aliases(self) -> None:
+        foo = NamedItemList([X("a", 0), X("b", 1), X("c", 2), X("a", 3)])
+
+        del foo[::2]
+
+        self.assertEqual(list(foo), [X("b", 1), X("a", 3)])
+        self.assertEqual(list(foo.keys()), ["b", "a_2"])
+        self.assertEqual(foo.a_2, X("a", 3))
+
+    def test_del_invalid_index_preserves_aliases(self) -> None:
+        item = X("present", 1)
+        foo = NamedItemList([item])
+
+        with self.assertRaises(IndexError):
+            del foo[3]
+
+        self.assertEqual(list(foo.keys()), ["present"])
+
+    def test_set_item_replaces_alias(self) -> None:
+        hello = X("hello", 0)
+        world = X("world", 1)
+        foo = NamedItemList([hello, world])
+
+        foo[0] = X("sort", 2)
+
+        self.assertEqual(list(foo), [X("sort", 2), world])
+        self.assertEqual(list(foo.keys()), ["world", "sort_2"])
+        self.assertEqual(foo.sort_2, X("sort", 2))
+        self.assertIsNone(foo.get("hello"))
+
+        # replacing an item by one with the same name reuses the name
+        foo[1] = X("world", 3)
+        self.assertEqual(foo.world, X("world", 3))
+        self.assertEqual(list(foo.values()), [X("sort", 2), X("world", 3)])
+
+    def test_set_slice_replaces_aliases(self) -> None:
+        foo = NamedItemList([X("a", 0), X("b", 1), X("c", 2)])
+
+        foo[1:] = [X("d", 3)]
+
+        self.assertEqual(list(foo), [X("a", 0), X("d", 3)])
+        self.assertEqual(list(foo.keys()), ["a", "d"])
+
+        foo[:] = foo
+        self.assertEqual(list(foo), [X("a", 0), X("d", 3)])
+        self.assertEqual(list(foo.keys()), ["a", "d"])
+
+    def test_set_invalid_item_preserves_aliases(self) -> None:
+        item = X("present", 1)
+        foo = NamedItemList([item])
+
+        with self.assertRaises(IndexError):
+            foo[3] = X("other", 2)
+        with self.assertRaises(ValueError):
+            foo[::2] = [X("other", 2), X("more", 3)]
+        with self.assertRaises(OdxError):
+            foo[0] = None  # type: ignore[call-overload]
+
+        self.assertEqual(list(foo), [item])
+        self.assertEqual(list(foo.keys()), ["present"])
+
 
 class TestNavigation(unittest.TestCase):
 
