@@ -307,13 +307,13 @@ class EncodeState:
         if used_mask_raw is None:
             used_mask_raw = ((1 << bit_length) - 1).to_bytes((bit_length + 7) // 8, "big")
 
-        # shift the mask to the bit position of the object and bring
-        # it to the size of the coded value. (the mask specified by
-        # the caller may be shorter than the coded value, e.g., for
-        # condensed bit masks.)
+        # restrict the mask to the bits of the object, shift it to the
+        # object's bit position and bring it to the size of the coded
+        # value. (the mask specified by the caller may be shorter
+        # than the coded value, e.g., for condensed bit masks.)
         tmp = int.from_bytes(used_mask_raw, "big")
+        tmp &= (1 << bit_length) - 1
         tmp <<= self.cursor_bit_position
-        tmp &= (1 << (8 * byte_length)) - 1
         used_mask_raw = tmp.to_bytes(byte_length, "big")
 
         # apply byte order to numeric objects

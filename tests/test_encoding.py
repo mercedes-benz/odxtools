@@ -1022,6 +1022,20 @@ class TestEncodeRequest(unittest.TestCase):
         self.assertEqual(req.encode(le_param=0x1ff4).hex(), "1400")
         self.assertEqual(req.decode(bytes.fromhex("1400")), {"le_param": 0x1004})
 
+    def test_used_mask_restricted_to_object_bits(self) -> None:
+        # a used mask which is wider than the object must only mark
+        # the bits of the object as used
+        encode_state = EncodeState(cursor_bit_position=2)
+        encode_state.emplace_atomic_value(
+            internal_value=0x5,
+            bit_length=4,
+            base_data_type=DataType.A_UINT32,
+            base_type_encoding=None,
+            is_highlow_byte_order=True,
+            used_mask=b"\xff")
+        self.assertEqual(encode_state.coded_message.hex(), "14")
+        self.assertEqual(encode_state.used_mask.hex(), "3c")
+
 
 if __name__ == "__main__":
     unittest.main()
