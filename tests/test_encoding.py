@@ -979,6 +979,77 @@ class TestEncodeRequest(unittest.TestCase):
         with self.assertRaises(EncodeError):
             table_field_req.encode(param0=[{"key": "uint8_row", "data": ("uint16_row", 0x1234)}])
 
+    def test_encode_padded_structures(self) -> None:
+        """Structures which are smaller than their BYTE-SIZE"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(
+                base_data_type=DataType.A_BYTEFIELD,
+                length_key_ref=OdxLinkRef("param.length", doc_frags)), DataType.A_BYTEFIELD)
+        plain_struct = Structure(
+            odx_id=OdxLinkId("struct.plain", doc_frags),
+            short_name="plain_struct",
+            byte_size=3,
+            parameters=NamedItemList(
+                [ValueParameter(short_name="value", dop_ref=OdxLinkRef.from_id(uint8.odx_id))]))
+        key_struct = Structure(
+            odx_id=OdxLinkId("struct.key", doc_frags),
+            short_name="key_struct",
+            byte_size=4,
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("param.length", doc_frags),
+                    short_name="length",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+        req = self._create_request([
+            ValueParameter(short_name=f"param{i}", dop_ref=OdxLinkRef.from_id(dop.odx_id))
+            for i, dop in enumerate((uint8, plain_struct, key_struct, uint8))
+        ])
+
+        odxlinks = OdxLinkDatabase()
+        for obj in (uint8, blob, plain_struct, key_struct, req):
+            odxlinks.update(obj._build_odxlinks())
+        for obj in (uint8, blob, plain_struct, key_struct, req):
+            obj._resolve_odxlinks(odxlinks)
+
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+            raw_data = req.encode(
+                param0=0x11, param1={"value": 0x22}, param2={"data": b"\xaa\xbb"}, param3=0x33)
+
+        self.assertEqual(raw_data.hex(), "1122000010aabb0033")
+        self.assertEqual(
+            req.decode(raw_data), {
+                "param0": 0x11,
+                "param1": {
+                    "value": 0x22
+                },
+                "param2": {
+                    "length": 16,
+                    "data": b"\xaa\xbb"
+                },
+                "param3": 0x33
+            })
+
     def _create_request(self, parameters: list[Parameter]) -> Request:
         return Request(
             odx_id=OdxLinkId("request_id", doc_frags),

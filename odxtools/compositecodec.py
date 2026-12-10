@@ -127,8 +127,10 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
     orig_key_pos = encode_state.key_pos
     encode_state.key_pos = orig_key_pos.copy()
 
-    # forget the key values of objects which have already been fully
-    # encoded, e.g., those of the previous item of a field.
+    # remove the key values of objects which have already been fully
+    # encoded, e.g., those of the previous item of a field. (If they
+    # were kept, they would be considered to be the values of the keys
+    # of the current object.)
     for param in codec.parameters:
         if isinstance(param, (LengthKeyParameter, TableKeyParameter)) and \
            param.short_name not in orig_key_pos:
@@ -180,8 +182,9 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
         # Encode the value of the key parameter into the message
         param.encode_value_into_pdu(encode_state=encode_state)
 
-    # the next object is located after the last parameter, not after
-    # the last key
+    # writing the key values moved the cursor back to the keys. Restore
+    # it, so that the next object is located after the last parameter
+    # (like when decoding).
     encode_state.cursor_byte_position = orig_cursor
     encode_state.key_pos = orig_key_pos
 
