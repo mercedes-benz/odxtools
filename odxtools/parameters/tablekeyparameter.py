@@ -160,6 +160,17 @@ class TableKeyParameter(Parameter):
     def encode_placeholder_into_pdu(self, physical_value: ParameterValue | None,
                                     encode_state: EncodeState) -> None:
 
+        if self.table_row is not None:
+            # the table row is statically specified by the parameter,
+            # i.e., there is only one possible value for the key
+            if physical_value is None:
+                physical_value = self.table_row.short_name
+            elif physical_value != self.table_row.short_name:
+                odxraise(
+                    f"The value of table key '{self.short_name}' must be "
+                    f"'{self.table_row.short_name}' instead of {physical_value!r}", EncodeError)
+                physical_value = self.table_row.short_name
+
         if physical_value is not None:
             key_dop = self.table.key_dop
             if key_dop is None:
@@ -238,9 +249,17 @@ class TableKeyParameter(Parameter):
     @override
     def _decode_positioned_from_pdu(self, decode_state: DecodeState) -> ParameterValue:
         if self.table_row is not None:
-            # the table row to be used is statically specified -> no
-            # need to decode anything!
-            phys_val = self.table_row.short_name
+            # the table row to be used is statically specified, but
+            # its key is still part of the PDU
+            table_row = self.table_row
+
+            if self.table.key_dop is not None:
+                key_dop_val = self.table.key_dop.decode_from_pdu(decode_state)
+                if key_dop_val != table_row.key:
+                    odxraise(
+                        f"Table key '{self.short_name}' does not match! Expected "
+                        f"{table_row.key!r} (table row '{table_row.short_name}') "
+                        f"but got {key_dop_val!r}", DecodeError)
         else:
             # Use DOP to decode
             key_dop = odxrequire(self.table.key_dop)
@@ -253,9 +272,8 @@ class TableKeyParameter(Parameter):
                 raise DecodeError(
                     f"Multiple rows exhibiting key '{str(key_dop_val)}' found in table")
             table_row = table_row_candidates[0]
-            phys_val = table_row.short_name
 
-            # update the decode_state's table key
-            decode_state.table_keys[self.short_name] = table_row
+        # update the decode_state's table key
+        decode_state.table_keys[self.short_name] = table_row
 
-        return phys_val
+        return table_row.short_name
