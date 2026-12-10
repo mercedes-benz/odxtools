@@ -89,6 +89,10 @@ class ItemAttributeList(list[T]):
         self._item_dict[item_name] = item
 
     def insert(self, index: SupportsIndex, obj: T) -> None:
+        if obj is None:
+            odxraise(f"Tried to add a None object to ItemAttributeList")
+            return
+
         self._add_attribute_item(obj)
 
         list.insert(self, index, obj)
@@ -96,15 +100,65 @@ class ItemAttributeList(list[T]):
     def remove(self, obj: T) -> None:
         self.pop(self.index(obj))
 
-    def pop(self, index: SupportsIndex = -1) -> T:
-        result = list.pop(self, index)
+    def _remove_attribute_item(self, item: T) -> None:
         # Remove only the actual object's alias. For repeated instances,
         # keep the earlier aliases and remove the most recently added one.
         for key, value in reversed(self._item_dict.items()):
-            if value is result:
+            if value is item:
                 del self._item_dict[key]
                 break
+
+    def pop(self, index: SupportsIndex = -1) -> T:
+        result = list.pop(self, index)
+        self._remove_attribute_item(result)
         return result
+
+    def __delitem__(self, key: SupportsIndex | slice) -> None:
+        if isinstance(key, slice):
+            removed = list.__getitem__(self, key)
+        else:
+            removed = [list.__getitem__(self, key)]
+
+        list.__delitem__(self, key)
+
+        for item in removed:
+            self._remove_attribute_item(item)
+
+    @overload
+    def __setitem__(self, key: SupportsIndex, value: T) -> None:
+        ...
+
+    @overload
+    def __setitem__(self, key: slice, value: Iterable[T]) -> None:
+        ...
+
+    def __setitem__(self, key: SupportsIndex | slice, value: T | Iterable[T]) -> None:
+        if isinstance(key, slice):
+            new_items = list(value)  # type: ignore[arg-type]
+            old_items = list.__getitem__(self, key)
+        else:
+            new_items = [value]  # type: ignore[list-item]
+            old_items = [list.__getitem__(self, key)]
+
+        if any(item is None for item in new_items):
+            odxraise(f"Tried to add a None object to ItemAttributeList")
+            return
+
+        # reject unnameable items before the list or the aliases change
+        for item in new_items:
+            self._get_item_key(item)
+
+        # let the list validate the index (and the length of extended
+        # slices) before any alias is touched
+        if isinstance(key, slice):
+            list.__setitem__(self, key, new_items)
+        else:
+            list.__setitem__(self, key, new_items[0])
+
+        for item in old_items:
+            self._remove_attribute_item(item)
+        for item in new_items:
+            self._add_attribute_item(item)
 
     def extend(self, items: Iterable[T]) -> None:
         if items is self:
@@ -118,6 +172,14 @@ class ItemAttributeList(list[T]):
     # though the signature matches list.__iadd__ (also suppressed in typeshed).
     def __iadd__(self, items: Iterable[T]) -> Self:  # type: ignore[override,misc]
         self.extend(items)
+        return self
+
+    def __imul__(self, n: SupportsIndex) -> Self:
+        count = n.__index__()
+        if count <= 0:
+            self.clear()
+        else:
+            self.extend(list(self) * (count - 1))
         return self
 
     def clear(self) -> None:
