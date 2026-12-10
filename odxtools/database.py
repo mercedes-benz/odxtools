@@ -22,7 +22,7 @@ from .diaglayers.ecuvariant import EcuVariant
 from .diaglayers.functionalgroup import FunctionalGroup
 from .diaglayers.protocol import Protocol
 from .ecuconfig import EcuConfig
-from .exceptions import odxraise, odxrequire
+from .exceptions import OdxError, odxraise, odxrequire
 from .flash import Flash
 from .functiondictionary import FunctionDictionary
 from .multipleecujobspec import MultipleEcuJobSpec
@@ -63,7 +63,17 @@ class Database:
             pdx_zip = pdx_file
         else:
             pdx_zip = ZipFile(pdx_file)
-        for zip_member in pdx_zip.namelist():
+        for zip_info in pdx_zip.infolist():
+            if zip_info.is_dir():
+                continue
+
+            zip_member = zip_info.filename
+            member_parts = zip_member.replace("\\", "/").split("/")
+            if (zip_member.startswith(("/", "\\")) or ":" in member_parts[0] or
+                    any(part in {"", ".."} for part in member_parts) or
+                    any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in zip_member)):
+                raise OdxError(f"Invalid archive member path {zip_member!r} in PDX file")
+
             # The name of ODX files can end with .odx, .odx-d,
             # .odx-c, .odx-cs, .odx-e, .odx-f, .odx-fd, .odx-m,
             # .odx-v .  We could test for all that, or just make

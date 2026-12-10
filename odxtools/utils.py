@@ -116,7 +116,7 @@ def dataclass_fields_asdict(obj: Any) -> dict[str, Any]:
 # ISO 22901 section 7.1.1
 _short_name_pattern = re.compile("[a-zA-Z0-9_]+")
 # ISO 22901 section 7.3.13.3
-_short_name_path_pattern = re.compile("[a-zA-Z0-9_]+(.[a-zA-Z0-9_]+)*")
+_short_name_path_pattern = re.compile(r"[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)*")
 
 
 def is_short_name(test_val: str) -> bool:
