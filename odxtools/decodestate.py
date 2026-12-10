@@ -42,6 +42,10 @@ class DecodeState:
     #: values of the table key parameters decoded so far
     table_keys: dict[str, "TableRow"] = field(default_factory=dict)
 
+    #: Short names of the length- and table keys defined by the objects
+    #: which are currently being decoded
+    open_keys: frozenset[str] = frozenset()
+
     #: List of parameters that have been decoded so far. The journal
     #: is used by some types of parameters which depend on the values of
     #: other parameters; i.e., environment data description parameters
