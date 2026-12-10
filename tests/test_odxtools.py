@@ -360,6 +360,39 @@ class TestNamedItemList(unittest.TestCase):
         self.assertEqual(list(foo), [item])
         self.assertEqual(list(foo.keys()), ["present"])
 
+    def test_set_unnameable_item_preserves_list(self) -> None:
+        item = X("present", 1)
+        foo = NamedItemList([item])
+
+        with self.assertRaises(OdxError):
+            foo[0] = X("", 2)
+        with self.assertRaises(OdxError):
+            foo[:] = [X("other", 3), X("", 4)]
+
+        self.assertEqual(list(foo), [item])
+        self.assertEqual(list(foo.keys()), ["present"])
+
+    def test_insert_none_is_rejected(self) -> None:
+        item = X("present", 1)
+        foo = NamedItemList([item])
+
+        with self.assertRaises(OdxError):
+            foo.insert(0, None)  # type: ignore[arg-type]
+
+        self.assertEqual(list(foo), [item])
+
+    def test_imul_updates_aliases(self) -> None:
+        item = X("a", 0)
+        foo = NamedItemList([item])
+
+        foo *= 2
+        self.assertEqual(list(foo), [item, item])
+        self.assertEqual(list(foo.keys()), ["a", "a_2"])
+
+        foo *= 0
+        self.assertEqual(list(foo), [])
+        self.assertEqual(list(foo.keys()), [])
+
 
 class TestNavigation(unittest.TestCase):
 

@@ -89,6 +89,10 @@ class ItemAttributeList(list[T]):
         self._item_dict[item_name] = item
 
     def insert(self, index: SupportsIndex, obj: T) -> None:
+        if obj is None:
+            odxraise(f"Tried to add a None object to ItemAttributeList")
+            return
+
         self._add_attribute_item(obj)
 
         list.insert(self, index, obj)
@@ -140,6 +144,10 @@ class ItemAttributeList(list[T]):
             odxraise(f"Tried to add a None object to ItemAttributeList")
             return
 
+        # reject unnameable items before the list or the aliases change
+        for item in new_items:
+            self._get_item_key(item)
+
         # let the list validate the index (and the length of extended
         # slices) before any alias is touched
         if isinstance(key, slice):
@@ -164,6 +172,14 @@ class ItemAttributeList(list[T]):
     # though the signature matches list.__iadd__ (also suppressed in typeshed).
     def __iadd__(self, items: Iterable[T]) -> Self:  # type: ignore[override,misc]
         self.extend(items)
+        return self
+
+    def __imul__(self, n: SupportsIndex) -> Self:
+        count = n.__index__()
+        if count <= 0:
+            self.clear()
+        else:
+            self.extend(list(self) * (count - 1))
         return self
 
     def clear(self) -> None:
