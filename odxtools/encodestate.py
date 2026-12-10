@@ -306,11 +306,11 @@ class EncodeState:
         # the size of the coded value. (the mask specified by the
         # caller may be shorter than the coded value, e.g., for
         # condensed bit masks.)
-        tmp = (1 << bit_length) - 1
+        used_mask_int = (1 << bit_length) - 1
         if used_mask is not None:
-            tmp &= int.from_bytes(used_mask, "big")
-        tmp <<= self.cursor_bit_position
-        used_mask_raw = tmp.to_bytes(byte_length, "big")
+            used_mask_int &= int.from_bytes(used_mask, "big")
+        used_mask_int <<= self.cursor_bit_position
+        used_mask_raw = used_mask_int.to_bytes(byte_length, "big")
 
         # apply byte order to numeric objects
         if not is_highlow_byte_order and base_data_type in [
