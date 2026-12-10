@@ -122,6 +122,19 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
                 odxraise(f"Value for unknown parameter '{param_value_name}' specified "
                          f"for composite codec object {codec.short_name}")
 
+    # the positions of length- and table keys are local to the object
+    # that is currently encoded
+    orig_key_pos = encode_state.key_pos
+    encode_state.key_pos = orig_key_pos.copy()
+
+    # forget the key values of objects which have already been fully
+    # encoded, e.g., those of the previous item of a field.
+    for param in codec.parameters:
+        if isinstance(param, (LengthKeyParameter, TableKeyParameter)) and \
+           param.short_name not in orig_key_pos:
+            encode_state.length_keys.pop(param.short_name, None)
+            encode_state.table_keys.pop(param.short_name, None)
+
     for param in codec.parameters:
         if id(param) == id(codec.parameters[-1]):
             # The last parameter of the composite codec object is at
@@ -158,6 +171,7 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
     # encode the length- and table keys. This cannot be done above
     # because we allow these to be defined implicitly (i.e. they
     # are defined by their respective users)
+    orig_cursor = encode_state.cursor_byte_position
     for param in codec.parameters:
         if not isinstance(param, (LengthKeyParameter, TableKeyParameter)):
             # the current parameter is neither a length- nor a table key
@@ -165,6 +179,11 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
 
         # Encode the value of the key parameter into the message
         param.encode_value_into_pdu(encode_state=encode_state)
+
+    # the next object is located after the last parameter, not after
+    # the last key
+    encode_state.cursor_byte_position = orig_cursor
+    encode_state.key_pos = orig_key_pos
 
     encode_state.origin_byte_position = orig_origin
 
