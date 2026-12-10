@@ -980,6 +980,62 @@ class TestEncodeRequest(unittest.TestCase):
             "param": 0x1004,
         })
 
+    def test_condensed_bit_mask_byte_aligned(self) -> None:
+        physical_type = PhysicalType(base_data_type=DataType.A_UINT32)
+        compu_method = IdenticalCompuMethod(
+            category=CompuCategory.IDENTICAL,
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_UINT32)
+
+        def create_param(short_name: str, is_highlow_byte_order: bool) -> ValueParameter:
+            dct = StandardLengthType(
+                bit_mask=0xf00f,
+                base_data_type=DataType.A_UINT32,
+                is_condensed_raw=True,
+                bit_length=16,
+                is_highlow_byte_order_raw=is_highlow_byte_order)
+            dop = DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=f"{short_name}_dop",
+                diag_coded_type=dct,
+                physical_type=physical_type,
+                compu_method=compu_method)
+
+            odxlinks = OdxLinkDatabase()
+            odxlinks.update(dop._build_odxlinks())
+            odxlinks.update(dct._build_odxlinks())
+
+            param = ValueParameter(
+                short_name=short_name, byte_position=0, dop_ref=OdxLinkRef.from_id(dop.odx_id))
+            param._resolve_odxlinks(odxlinks)
+            param._resolve_snrefs(SnRefContext(use_weakrefs=False))
+
+            return param
+
+        # the condensed value 0x14 occupies the lowest 8 bits of
+        # the 16 bit object
+        req = self._create_request([create_param("be_param", True)])
+        self.assertEqual(req.encode(be_param=0x1ff4).hex(), "0014")
+        self.assertEqual(req.decode(bytes.fromhex("0014")), {"be_param": 0x1004})
+
+        req = self._create_request([create_param("le_param", False)])
+        self.assertEqual(req.encode(le_param=0x1ff4).hex(), "1400")
+        self.assertEqual(req.decode(bytes.fromhex("1400")), {"le_param": 0x1004})
+
+    def test_used_mask_restricted_to_object_bits(self) -> None:
+        # a used mask which is wider than the object must only mark
+        # the bits of the object as used
+        encode_state = EncodeState(cursor_bit_position=2)
+        encode_state.emplace_atomic_value(
+            internal_value=0x5,
+            bit_length=4,
+            base_data_type=DataType.A_UINT32,
+            base_type_encoding=None,
+            is_highlow_byte_order=True,
+            used_mask=b"\xff")
+        self.assertEqual(encode_state.coded_message.hex(), "14")
+        self.assertEqual(encode_state.used_mask.hex(), "3c")
+
 
 if __name__ == "__main__":
     unittest.main()

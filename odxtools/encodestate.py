@@ -301,16 +301,16 @@ class EncodeState:
             odxraise(f"Unsupported base data type: {base_data_type}", EncodeError)
             coded = b"\x00" * byte_length
 
-        # Create used mask
-        used_mask_raw = used_mask
-
-        if used_mask_raw is None:
-            used_mask_raw = ((1 << bit_length) - 1).to_bytes((bit_length + 7) // 8, "big")
-
-        if self.cursor_bit_position != 0:
-            tmp = int.from_bytes(used_mask_raw, "big")
-            tmp <<= self.cursor_bit_position
-            used_mask_raw = tmp.to_bytes((self.cursor_bit_position + bit_length + 7) // 8, "big")
+        # Create used mask. It is restricted to the bits of the
+        # object, shifted to the object's bit position and brought to
+        # the size of the coded value. (the mask specified by the
+        # caller may be shorter than the coded value, e.g., for
+        # condensed bit masks.)
+        used_mask_int = (1 << bit_length) - 1
+        if used_mask is not None:
+            used_mask_int &= int.from_bytes(used_mask, "big")
+        used_mask_int <<= self.cursor_bit_position
+        used_mask_raw = used_mask_int.to_bytes(byte_length, "big")
 
         # apply byte order to numeric objects
         if not is_highlow_byte_order and base_data_type in [
