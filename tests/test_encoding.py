@@ -31,7 +31,7 @@ from odxtools.environmentdatadescription import EnvironmentDataDescription
 from odxtools.exceptions import EncodeError, OdxError, OdxWarning
 from odxtools.nameditemlist import NamedItemList
 from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId, OdxLinkRef
-from odxtools.odxtypes import DataType
+from odxtools.odxtypes import DataType, ParameterValueDict
 from odxtools.parameters.codedconstparameter import CodedConstParameter
 from odxtools.parameters.lengthkeyparameter import LengthKeyParameter
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
@@ -1185,7 +1185,14 @@ class TestEncodeRequest(unittest.TestCase):
         ecu_variant._resolve_odxlinks(odxlinks)
         ecu_variant._finalize_init(Database(), odxlinks)
 
-        values = {"data": b"\xaa\xbb", "items": [{"data": b"\xcc\xdd"}, {"data": b"\xee\xff"}]}
+        values: ParameterValueDict = {
+            "data": b"\xaa\xbb",
+            "items": [{
+                "data": b"\xcc\xdd"
+            }, {
+                "data": b"\xee\xff"
+            }]
+        }
         for keys in ({}, {"length": 16}):
             with self.subTest(keys=keys):
                 raw_data = req.encode(**values, **keys)
