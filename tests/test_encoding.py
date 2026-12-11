@@ -1124,6 +1124,78 @@ class TestEncodeRequest(unittest.TestCase):
             raw_data = late_req.encode(data=b"\xbb\xcc", inner=inner_value)
             self.assertEqual(raw_data.hex(), "10bbcc08aa0155")
 
+    def test_encode_shared_length_key(self) -> None:
+        """A single length key which is used by multiple objects"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(
+                base_data_type=DataType.A_BYTEFIELD,
+                length_key_ref=OdxLinkRef("param.length", doc_frags)), DataType.A_BYTEFIELD)
+
+        # the items of the field use the length key of the request
+        item = Structure(
+            odx_id=OdxLinkId("struct.item", doc_frags),
+            short_name="item",
+            parameters=NamedItemList(
+                [ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id))]))
+        item_field = EndOfPduField(
+            odx_id=OdxLinkId("field.item", doc_frags),
+            short_name="item_field",
+            structure_ref=OdxLinkRef.from_id(item.odx_id))
+        req = Request(
+            odx_id=OdxLinkId("request.shared", doc_frags),
+            short_name="shared_req",
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("param.length", doc_frags),
+                    short_name="length",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+                ValueParameter(short_name="items", dop_ref=OdxLinkRef.from_id(item_field.odx_id)),
+            ]))
+
+        ecu_variant = EcuVariant(
+            diag_layer_raw=EcuVariantRaw(
+                variant_type=DiagLayerType.ECU_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_data_dictionary_spec=DiagDataDictionarySpec(
+                    data_object_props=NamedItemList([uint8, blob]),
+                    structures=NamedItemList([item]),
+                    end_of_pdu_fields=NamedItemList([item_field])),
+                requests=NamedItemList([req])))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(ecu_variant._build_odxlinks())
+        ecu_variant._resolve_odxlinks(odxlinks)
+        ecu_variant._finalize_init(Database(), odxlinks)
+
+        values = {"data": b"\xaa\xbb", "items": [{"data": b"\xcc\xdd"}, {"data": b"\xee\xff"}]}
+        for keys in ({}, {"length": 16}):
+            with self.subTest(keys=keys):
+                raw_data = req.encode(**values, **keys)
+                self.assertEqual(raw_data.hex(), "10aabbccddeeff")
+                self.assertEqual(req.decode(raw_data), {"length": 16, **values})
+
+        # the length of all objects must fit the common key
+        with self.assertRaises(EncodeError):
+            req.encode(data=b"\xaa", items=[{"data": b"\xcc\xdd"}])
+
     def test_encode_padded_structures(self) -> None:
         """Structures which are smaller than their BYTE-SIZE"""
 
