@@ -97,7 +97,8 @@ def composite_codec_get_coded_const_prefix(codec: CompositeCodec,
 class _ShadowedKeys:
     """The keys of the enclosing objects while a composite codec object is processed"""
 
-    open_keys: frozenset[str]
+    open_length_keys: frozenset[str]
+    open_table_keys: frozenset[str]
     length_keys: dict[str, Any]
     table_keys: dict[str, Any]
 
@@ -115,32 +116,36 @@ def _enter_key_scope(codec: CompositeCodec, state: EncodeState | DecodeState) ->
     from .parameters.lengthkeyparameter import LengthKeyParameter
     from .parameters.tablekeyparameter import TableKeyParameter
 
-    result = _ShadowedKeys(open_keys=state.open_keys, length_keys={}, table_keys={})
-    key_names = set()
+    result = _ShadowedKeys(
+        open_length_keys=state.open_length_keys,
+        open_table_keys=state.open_table_keys,
+        length_keys={},
+        table_keys={})
     for param in codec.parameters:
         name = param.short_name
         if isinstance(param, LengthKeyParameter):
             result.length_keys[name] = state.length_keys.pop(name, None)
         elif isinstance(param, TableKeyParameter):
             result.table_keys[name] = state.table_keys.pop(name, None)
-        else:
-            continue
-        key_names.add(name)
 
-    state.open_keys = state.open_keys | key_names
+    state.open_length_keys = state.open_length_keys | frozenset(result.length_keys)
+    state.open_table_keys = state.open_table_keys | frozenset(result.table_keys)
 
     return result
 
 
 def _leave_key_scope(state: EncodeState | DecodeState, shadowed: _ShadowedKeys) -> None:
     """Reinstate the values of the keys defined by the enclosing objects"""
-    state.open_keys = shadowed.open_keys
+    state.open_length_keys = shadowed.open_length_keys
+    state.open_table_keys = shadowed.open_table_keys
 
     keys: dict[str, Any]
-    for keys, orig_values in ((state.length_keys, shadowed.length_keys), (state.table_keys,
-                                                                          shadowed.table_keys)):
+    for keys, orig_values, open_keys in (
+        (state.length_keys, shadowed.length_keys, shadowed.open_length_keys),
+        (state.table_keys, shadowed.table_keys, shadowed.open_table_keys),
+    ):
         for name, value in orig_values.items():
-            if name not in shadowed.open_keys:
+            if name not in open_keys:
                 # no enclosing object defines such a key
                 continue
 

@@ -1124,6 +1124,102 @@ class TestEncodeRequest(unittest.TestCase):
             raw_data = late_req.encode(data=b"\xbb\xcc", inner=inner_value)
             self.assertEqual(raw_data.hex(), "10bbcc08aa0155")
 
+    def test_encode_nested_keys_of_different_kinds(self) -> None:
+        """A length key and a table key of nested objects exhibiting the same short name"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(
+                base_data_type=DataType.A_BYTEFIELD,
+                length_key_ref=OdxLinkRef("inner.x", doc_frags)), DataType.A_BYTEFIELD)
+        table_id = OdxLinkId("table", doc_frags)
+        table = Table(
+            odx_id=table_id,
+            short_name="table",
+            key_dop_ref=OdxLinkRef.from_id(uint8.odx_id),
+            table_rows_raw=[
+                TableRow(
+                    odx_id=OdxLinkId("table.uint8", doc_frags),
+                    short_name="uint8_row",
+                    table_ref=OdxLinkRef.from_id(table_id),
+                    key_raw="1",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id))
+            ])
+
+        inner = Structure(
+            odx_id=OdxLinkId("struct.inner", doc_frags),
+            short_name="inner",
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("inner.x", doc_frags),
+                    short_name="x",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+        # the outer object defines a table key named like the length
+        # key of the inner one, and its last parameter uses the latter
+        req = Request(
+            odx_id=OdxLinkId("request", doc_frags),
+            short_name="req",
+            parameters=NamedItemList([
+                TableKeyParameter(
+                    odx_id=OdxLinkId("outer.x", doc_frags),
+                    short_name="x",
+                    table_ref=OdxLinkRef.from_id(table_id)),
+                TableStructParameter(
+                    short_name="row", table_key_ref=OdxLinkRef("outer.x", doc_frags)),
+                ValueParameter(short_name="inner", dop_ref=OdxLinkRef.from_id(inner.odx_id)),
+                ValueParameter(short_name="tail", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+
+        ecu_variant = EcuVariant(
+            diag_layer_raw=EcuVariantRaw(
+                variant_type=DiagLayerType.ECU_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_data_dictionary_spec=DiagDataDictionarySpec(
+                    data_object_props=NamedItemList([uint8, blob]),
+                    tables=NamedItemList([table]),
+                    structures=NamedItemList([inner])),
+                requests=NamedItemList([req])))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(ecu_variant._build_odxlinks())
+        ecu_variant._resolve_odxlinks(odxlinks)
+        ecu_variant._finalize_init(Database(), odxlinks)
+
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+
+            raw_data = req.encode(
+                row=("uint8_row", 0x55), inner={"data": b"\xaa\xbb"}, tail=b"\xcc\xdd")
+            self.assertEqual(raw_data.hex(), "015510aabbccdd")
+            self.assertEqual(
+                req.decode(raw_data), {
+                    "x": "uint8_row",
+                    "row": ("uint8_row", 0x55),
+                    "inner": {
+                        "x": 16,
+                        "data": b"\xaa\xbb"
+                    },
+                    "tail": b"\xcc\xdd"
+                })
+
     def test_encode_shared_length_key(self) -> None:
         """A single length key which is used by multiple objects"""
 
