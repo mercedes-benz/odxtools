@@ -14,32 +14,42 @@ from odxtools.database import Database
 from odxtools.dataobjectproperty import DataObjectProperty
 from odxtools.decodestate import DecodeState
 from odxtools.description import Description
+from odxtools.diagcodedtype import DiagCodedType
 from odxtools.diagdatadictionaryspec import DiagDataDictionarySpec
 from odxtools.diaglayers.diaglayertype import DiagLayerType
 from odxtools.diaglayers.ecuvariant import EcuVariant
 from odxtools.diaglayers.ecuvariantraw import EcuVariantRaw
 from odxtools.diagnostictroublecode import DiagnosticTroubleCode
 from odxtools.diagservice import DiagService
+from odxtools.dopbase import DopBase
 from odxtools.dtcdop import DtcDop
 from odxtools.encodestate import EncodeState
 from odxtools.encoding import Encoding
+from odxtools.endofpdufield import EndOfPduField
 from odxtools.environmentdata import EnvironmentData
 from odxtools.environmentdatadescription import EnvironmentDataDescription
 from odxtools.exceptions import EncodeError, OdxError, OdxWarning
 from odxtools.nameditemlist import NamedItemList
 from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId, OdxLinkRef
-from odxtools.odxtypes import DataType
+from odxtools.odxtypes import DataType, ParameterValueDict
 from odxtools.parameters.codedconstparameter import CodedConstParameter
+from odxtools.parameters.lengthkeyparameter import LengthKeyParameter
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.parameter import Parameter
 from odxtools.parameters.systemparameter import SystemParameter
+from odxtools.parameters.tablekeyparameter import TableKeyParameter
+from odxtools.parameters.tablestructparameter import TableStructParameter
 from odxtools.parameters.valueparameter import ValueParameter
+from odxtools.paramlengthinfotype import ParamLengthInfoType
 from odxtools.physicaltype import PhysicalType
 from odxtools.radix import Radix
 from odxtools.request import Request
 from odxtools.response import Response, ResponseType
 from odxtools.snrefcontext import SnRefContext
 from odxtools.standardlengthtype import StandardLengthType
+from odxtools.structure import Structure
+from odxtools.table import Table
+from odxtools.tablerow import TableRow
 from odxtools.text import Text
 
 doc_frags = (OdxDocFragment("UnitTest", DocType.CONTAINER),)
@@ -821,6 +831,544 @@ class TestEncodeRequest(unittest.TestCase):
         )
         self.assertEqual(req.encode().hex(), "123456")
         self.assertEqual(req.get_static_bit_length(), 24)
+
+    def test_encode_repeated_key_parameters(self) -> None:
+        """Length- and table keys of structures which occur multiple times"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        length_key_ref = OdxLinkRef("param.length", doc_frags)
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        uint16 = create_dop("uint16",
+                            StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=16),
+                            DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(base_data_type=DataType.A_BYTEFIELD, length_key_ref=length_key_ref),
+            DataType.A_BYTEFIELD)
+
+        table_id = OdxLinkId("table", doc_frags)
+        table = Table(
+            odx_id=table_id,
+            short_name="table",
+            key_dop_ref=OdxLinkRef.from_id(uint8.odx_id),
+            table_rows_raw=[
+                TableRow(
+                    odx_id=OdxLinkId(f"table.{dop.short_name}", doc_frags),
+                    short_name=f"{dop.short_name}_row",
+                    table_ref=OdxLinkRef.from_id(table_id),
+                    key_raw=key,
+                    dop_ref=OdxLinkRef.from_id(dop.odx_id))
+                for key, dop in (("1", uint8), ("2", uint16))
+            ])
+
+        blob_struct = Structure(
+            odx_id=OdxLinkId("struct.blob", doc_frags),
+            short_name="blob_struct",
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("param.length", doc_frags),
+                    short_name="length",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+        table_struct = Structure(
+            odx_id=OdxLinkId("struct.table", doc_frags),
+            short_name="table_struct",
+            parameters=NamedItemList([
+                TableKeyParameter(
+                    odx_id=OdxLinkId("param.key", doc_frags),
+                    short_name="key",
+                    table_ref=OdxLinkRef.from_id(table_id)),
+                TableStructParameter(
+                    short_name="data", table_key_ref=OdxLinkRef("param.key", doc_frags)),
+            ]))
+        blob_field = EndOfPduField(
+            odx_id=OdxLinkId("field.blob", doc_frags),
+            short_name="blob_field",
+            structure_ref=OdxLinkRef.from_id(blob_struct.odx_id))
+        table_field = EndOfPduField(
+            odx_id=OdxLinkId("field.table", doc_frags),
+            short_name="table_field",
+            structure_ref=OdxLinkRef.from_id(table_struct.odx_id))
+
+        def create_request(short_name: str, *dops: DopBase) -> Request:
+            return Request(
+                odx_id=OdxLinkId(f"request.{short_name}", doc_frags),
+                short_name=short_name,
+                parameters=NamedItemList([
+                    ValueParameter(short_name=f"param{i}", dop_ref=OdxLinkRef.from_id(dop.odx_id))
+                    for i, dop in enumerate(dops)
+                ]))
+
+        blob_field_req = create_request("blob_field_req", blob_field)
+        table_field_req = create_request("table_field_req", table_field)
+        struct_req = create_request("struct_req", blob_struct, table_struct, uint8)
+
+        ecu_variant = EcuVariant(
+            diag_layer_raw=EcuVariantRaw(
+                variant_type=DiagLayerType.ECU_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_data_dictionary_spec=DiagDataDictionarySpec(
+                    data_object_props=NamedItemList([uint8, uint16, blob]),
+                    tables=NamedItemList([table]),
+                    structures=NamedItemList([blob_struct, table_struct]),
+                    end_of_pdu_fields=NamedItemList([blob_field, table_field])),
+                requests=NamedItemList([blob_field_req, table_field_req, struct_req])))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(ecu_variant._build_odxlinks())
+        ecu_variant._resolve_odxlinks(odxlinks)
+        ecu_variant._finalize_init(Database(), odxlinks)
+
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+
+            # items of different lengths
+            raw_data = blob_field_req.encode(param0=[{
+                "data": b"\xaa"
+            }, {
+                "data": b"\xbb\xcc"
+            }, {
+                "length": 8,
+                "data": b"\xdd"
+            }])
+            self.assertEqual(raw_data.hex(), "08aa10bbcc08dd")
+            self.assertEqual(
+                blob_field_req.decode(raw_data)["param0"], [{
+                    "length": 8,
+                    "data": b"\xaa"
+                }, {
+                    "length": 16,
+                    "data": b"\xbb\xcc"
+                }, {
+                    "length": 8,
+                    "data": b"\xdd"
+                }])
+
+            # items using different table rows
+            raw_data = table_field_req.encode(param0=[{
+                "data": ("uint16_row", 0x1234)
+            }, {
+                "data": ("uint8_row", 0x56)
+            }, {
+                "key": "uint16_row",
+                "data": ("uint16_row", 0x789a)
+            }])
+            self.assertEqual(raw_data.hex(), "021234015602789a")
+
+            # parameters located after structures featuring keys
+            raw_data = struct_req.encode(
+                param0={"data": b"\xaa\xbb"}, param1={"data": ("uint16_row", 0x1234)}, param2=0x77)
+            self.assertEqual(raw_data.hex(), "10aabb02123477")
+
+        # conflicting values within the same item are still an error
+        with self.assertRaises(EncodeError):
+            table_field_req.encode(param0=[{"key": "uint8_row", "data": ("uint16_row", 0x1234)}])
+
+    def test_encode_nested_key_parameters(self) -> None:
+        """Nested structures which define keys exhibiting the same short name"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        uint16 = create_dop("uint16",
+                            StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=16),
+                            DataType.A_UINT32)
+        table_id = OdxLinkId("table", doc_frags)
+        table = Table(
+            odx_id=table_id,
+            short_name="table",
+            key_dop_ref=OdxLinkRef.from_id(uint8.odx_id),
+            table_rows_raw=[
+                TableRow(
+                    odx_id=OdxLinkId(f"table.{dop.short_name}", doc_frags),
+                    short_name=f"{dop.short_name}_row",
+                    table_ref=OdxLinkRef.from_id(table_id),
+                    key_raw=key,
+                    dop_ref=OdxLinkRef.from_id(dop.odx_id))
+                for key, dop in (("1", uint8), ("2", uint16))
+            ])
+
+        blobs = {
+            name:
+                create_dop(
+                    f"{name}_blob",
+                    ParamLengthInfoType(
+                        base_data_type=DataType.A_BYTEFIELD,
+                        length_key_ref=OdxLinkRef(f"{name}.length", doc_frags)),
+                    DataType.A_BYTEFIELD)
+            for name in ("inner", "outer", "late")
+        }
+
+        def length_key(name: str, byte_position: int | None = None) -> LengthKeyParameter:
+            return LengthKeyParameter(
+                odx_id=OdxLinkId(f"{name}.length", doc_frags),
+                short_name="length",
+                byte_position=byte_position,
+                dop_ref=OdxLinkRef.from_id(uint8.odx_id))
+
+        def table_key(name: str) -> TableKeyParameter:
+            return TableKeyParameter(
+                odx_id=OdxLinkId(f"{name}.key", doc_frags),
+                short_name="key",
+                table_ref=OdxLinkRef.from_id(table_id))
+
+        def blob_param(name: str, byte_position: int | None = None) -> ValueParameter:
+            return ValueParameter(
+                short_name="data",
+                byte_position=byte_position,
+                dop_ref=OdxLinkRef.from_id(blobs[name].odx_id))
+
+        def row_param(name: str) -> TableStructParameter:
+            return TableStructParameter(
+                short_name="row", table_key_ref=OdxLinkRef(f"{name}.key", doc_frags))
+
+        inner = Structure(
+            odx_id=OdxLinkId("struct.inner", doc_frags),
+            short_name="inner",
+            parameters=NamedItemList(
+                [length_key("inner"),
+                 blob_param("inner"),
+                 table_key("inner"),
+                 row_param("inner")]))
+        inner_param = ValueParameter(short_name="inner", dop_ref=OdxLinkRef.from_id(inner.odx_id))
+
+        # the keys of the outer object are located before the inner one
+        outer_req = Request(
+            odx_id=OdxLinkId("request.outer", doc_frags),
+            short_name="outer_req",
+            parameters=NamedItemList([
+                length_key("outer"),
+                table_key("outer"), inner_param,
+                blob_param("outer"),
+                row_param("outer")
+            ]))
+        # the key of the outer object is specified after the inner one,
+        # i.e., its value is already known when the inner one is encoded
+        late_req = Request(
+            odx_id=OdxLinkId("request.late", doc_frags),
+            short_name="late_req",
+            parameters=NamedItemList(
+                [blob_param("late", byte_position=1), inner_param,
+                 length_key("late", 0)]))
+
+        ecu_variant = EcuVariant(
+            diag_layer_raw=EcuVariantRaw(
+                variant_type=DiagLayerType.ECU_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_data_dictionary_spec=DiagDataDictionarySpec(
+                    data_object_props=NamedItemList([uint8, uint16, *blobs.values()]),
+                    tables=NamedItemList([table]),
+                    structures=NamedItemList([inner])),
+                requests=NamedItemList([outer_req, late_req])))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(ecu_variant._build_odxlinks())
+        ecu_variant._resolve_odxlinks(odxlinks)
+        ecu_variant._finalize_init(Database(), odxlinks)
+
+        inner_value = {"data": b"\xaa", "row": ("uint8_row", 0x55)}
+        inner_decoded = {"length": 8, "key": "uint8_row", **inner_value}
+
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+
+            for keys in ({}, {
+                    "length": 16
+            }, {
+                    "key": "uint16_row"
+            }, {
+                    "length": 16,
+                    "key": "uint16_row"
+            }):
+                with self.subTest(keys=keys):
+                    raw_data = outer_req.encode(
+                        inner=inner_value, data=b"\xbb\xcc", row=("uint16_row", 0x1234), **keys)
+                    self.assertEqual(raw_data.hex(), "100208aa0155bbcc1234")
+                    self.assertEqual(
+                        outer_req.decode(raw_data), {
+                            "length": 16,
+                            "key": "uint16_row",
+                            "inner": inner_decoded,
+                            "data": b"\xbb\xcc",
+                            "row": ("uint16_row", 0x1234)
+                        })
+
+            raw_data = late_req.encode(data=b"\xbb\xcc", inner=inner_value)
+            self.assertEqual(raw_data.hex(), "10bbcc08aa0155")
+
+    def test_encode_nested_keys_of_different_kinds(self) -> None:
+        """A length key and a table key of nested objects exhibiting the same short name"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(
+                base_data_type=DataType.A_BYTEFIELD,
+                length_key_ref=OdxLinkRef("inner.x", doc_frags)), DataType.A_BYTEFIELD)
+        table_id = OdxLinkId("table", doc_frags)
+        table = Table(
+            odx_id=table_id,
+            short_name="table",
+            key_dop_ref=OdxLinkRef.from_id(uint8.odx_id),
+            table_rows_raw=[
+                TableRow(
+                    odx_id=OdxLinkId("table.uint8", doc_frags),
+                    short_name="uint8_row",
+                    table_ref=OdxLinkRef.from_id(table_id),
+                    key_raw="1",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id))
+            ])
+
+        inner = Structure(
+            odx_id=OdxLinkId("struct.inner", doc_frags),
+            short_name="inner",
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("inner.x", doc_frags),
+                    short_name="x",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+        # the outer object defines a table key named like the length
+        # key of the inner one, and its last parameter uses the latter
+        req = Request(
+            odx_id=OdxLinkId("request", doc_frags),
+            short_name="req",
+            parameters=NamedItemList([
+                TableKeyParameter(
+                    odx_id=OdxLinkId("outer.x", doc_frags),
+                    short_name="x",
+                    table_ref=OdxLinkRef.from_id(table_id)),
+                TableStructParameter(
+                    short_name="row", table_key_ref=OdxLinkRef("outer.x", doc_frags)),
+                ValueParameter(short_name="inner", dop_ref=OdxLinkRef.from_id(inner.odx_id)),
+                ValueParameter(short_name="tail", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+
+        ecu_variant = EcuVariant(
+            diag_layer_raw=EcuVariantRaw(
+                variant_type=DiagLayerType.ECU_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_data_dictionary_spec=DiagDataDictionarySpec(
+                    data_object_props=NamedItemList([uint8, blob]),
+                    tables=NamedItemList([table]),
+                    structures=NamedItemList([inner])),
+                requests=NamedItemList([req])))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(ecu_variant._build_odxlinks())
+        ecu_variant._resolve_odxlinks(odxlinks)
+        ecu_variant._finalize_init(Database(), odxlinks)
+
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+
+            raw_data = req.encode(
+                row=("uint8_row", 0x55), inner={"data": b"\xaa\xbb"}, tail=b"\xcc\xdd")
+            self.assertEqual(raw_data.hex(), "015510aabbccdd")
+            self.assertEqual(
+                req.decode(raw_data), {
+                    "x": "uint8_row",
+                    "row": ("uint8_row", 0x55),
+                    "inner": {
+                        "x": 16,
+                        "data": b"\xaa\xbb"
+                    },
+                    "tail": b"\xcc\xdd"
+                })
+
+    def test_encode_shared_length_key(self) -> None:
+        """A single length key which is used by multiple objects"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(
+                base_data_type=DataType.A_BYTEFIELD,
+                length_key_ref=OdxLinkRef("param.length", doc_frags)), DataType.A_BYTEFIELD)
+
+        # the items of the field use the length key of the request
+        item = Structure(
+            odx_id=OdxLinkId("struct.item", doc_frags),
+            short_name="item",
+            parameters=NamedItemList(
+                [ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id))]))
+        item_field = EndOfPduField(
+            odx_id=OdxLinkId("field.item", doc_frags),
+            short_name="item_field",
+            structure_ref=OdxLinkRef.from_id(item.odx_id))
+        req = Request(
+            odx_id=OdxLinkId("request.shared", doc_frags),
+            short_name="shared_req",
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("param.length", doc_frags),
+                    short_name="length",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+                ValueParameter(short_name="items", dop_ref=OdxLinkRef.from_id(item_field.odx_id)),
+            ]))
+
+        ecu_variant = EcuVariant(
+            diag_layer_raw=EcuVariantRaw(
+                variant_type=DiagLayerType.ECU_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_data_dictionary_spec=DiagDataDictionarySpec(
+                    data_object_props=NamedItemList([uint8, blob]),
+                    structures=NamedItemList([item]),
+                    end_of_pdu_fields=NamedItemList([item_field])),
+                requests=NamedItemList([req])))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(ecu_variant._build_odxlinks())
+        ecu_variant._resolve_odxlinks(odxlinks)
+        ecu_variant._finalize_init(Database(), odxlinks)
+
+        values: ParameterValueDict = {
+            "data": b"\xaa\xbb",
+            "items": [{
+                "data": b"\xcc\xdd"
+            }, {
+                "data": b"\xee\xff"
+            }]
+        }
+        for keys in ({}, {"length": 16}):
+            with self.subTest(keys=keys):
+                raw_data = req.encode(**values, **keys)
+                self.assertEqual(raw_data.hex(), "10aabbccddeeff")
+                self.assertEqual(req.decode(raw_data), {"length": 16, **values})
+
+        # the length of all objects must fit the common key
+        with self.assertRaises(EncodeError):
+            req.encode(data=b"\xaa", items=[{"data": b"\xcc\xdd"}])
+
+    def test_encode_padded_structures(self) -> None:
+        """Structures which are smaller than their BYTE-SIZE"""
+
+        def create_dop(short_name: str, diag_coded_type: DiagCodedType,
+                       physical_type: DataType) -> DataObjectProperty:
+            return DataObjectProperty(
+                odx_id=OdxLinkId(f"dop.{short_name}", doc_frags),
+                short_name=short_name,
+                diag_coded_type=diag_coded_type,
+                physical_type=PhysicalType(base_data_type=physical_type),
+                compu_method=IdenticalCompuMethod(
+                    category=CompuCategory.IDENTICAL,
+                    internal_type=physical_type,
+                    physical_type=physical_type))
+
+        uint8 = create_dop("uint8",
+                           StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+                           DataType.A_UINT32)
+        blob = create_dop(
+            "blob",
+            ParamLengthInfoType(
+                base_data_type=DataType.A_BYTEFIELD,
+                length_key_ref=OdxLinkRef("param.length", doc_frags)), DataType.A_BYTEFIELD)
+        plain_struct = Structure(
+            odx_id=OdxLinkId("struct.plain", doc_frags),
+            short_name="plain_struct",
+            byte_size=3,
+            parameters=NamedItemList(
+                [ValueParameter(short_name="value", dop_ref=OdxLinkRef.from_id(uint8.odx_id))]))
+        key_struct = Structure(
+            odx_id=OdxLinkId("struct.key", doc_frags),
+            short_name="key_struct",
+            byte_size=4,
+            parameters=NamedItemList([
+                LengthKeyParameter(
+                    odx_id=OdxLinkId("param.length", doc_frags),
+                    short_name="length",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+                ValueParameter(short_name="data", dop_ref=OdxLinkRef.from_id(blob.odx_id)),
+            ]))
+        req = self._create_request([
+            ValueParameter(short_name=f"param{i}", dop_ref=OdxLinkRef.from_id(dop.odx_id))
+            for i, dop in enumerate((uint8, plain_struct, key_struct, uint8))
+        ])
+
+        odxlinks = OdxLinkDatabase()
+        for obj in (uint8, blob, plain_struct, key_struct, req):
+            odxlinks.update(obj._build_odxlinks())
+        for obj in (uint8, blob, plain_struct, key_struct, req):
+            obj._resolve_odxlinks(odxlinks)
+
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+            raw_data = req.encode(
+                param0=0x11, param1={"value": 0x22}, param2={"data": b"\xaa\xbb"}, param3=0x33)
+
+        self.assertEqual(raw_data.hex(), "1122000010aabb0033")
+        self.assertEqual(
+            req.decode(raw_data), {
+                "param0": 0x11,
+                "param1": {
+                    "value": 0x22
+                },
+                "param2": {
+                    "length": 16,
+                    "data": b"\xaa\xbb"
+                },
+                "param3": 0x33
+            })
 
     def _create_request(self, parameters: list[Parameter]) -> Request:
         return Request(
