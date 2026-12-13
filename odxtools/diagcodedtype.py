@@ -75,7 +75,7 @@ class DiagCodedType:
     def get_static_bit_length(self) -> int | None:
         return None
 
-    def _minimal_byte_length_of(self, internal_value: bytes | str) -> int:
+    def _minimal_byte_length_of(self, internal_value: bytes | bytearray | str) -> int:
         """Helper method to get the minimal byte length.
         (needed for LeadingLength- and MinMaxLengthType)
         """
