@@ -469,6 +469,69 @@ class TestRatFuncCompuMethod(unittest.TestCase):
         with self.assertRaises(DecodeError):
             compu_method.convert_internal_to_physical(9.01)
 
+    def test_rat_func_compu_method_mixed_types(self) -> None:
+        # the internal and the physical values use different data types
+        compu_method = RatFuncCompuMethod(
+            category=CompuCategory.RAT_FUNC,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_FLOAT64,
+                        # f(x) = x/2
+                        numerators=[0, 1],
+                        denominators=[2],
+                    ),
+                    domain_type=DataType.A_UINT32,
+                    range_type=DataType.A_FLOAT64),
+            ]),
+            compu_phys_to_internal=CompuPhysToInternal(compu_scales=[
+                CompuScale(
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_UINT32,
+                        # f(x) = 2*x
+                        numerators=[0, 2],
+                        denominators=[1],
+                    ),
+                    domain_type=DataType.A_FLOAT64,
+                    range_type=DataType.A_UINT32),
+            ]),
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_FLOAT64)
+
+        self.assertEqual(compu_method.convert_internal_to_physical(25), 12.5)
+        self.assertTrue(compu_method.is_valid_physical_value(12.5))
+        self.assertEqual(compu_method.convert_physical_to_internal(12.5), 25)
+
+        # if the physical type is an integer, fractional values must
+        # still be rejected
+        int_compu_method = RatFuncCompuMethod(
+            category=CompuCategory.RAT_FUNC,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_INT32,
+                        numerators=[0, 1],
+                        denominators=[2],
+                    ),
+                    domain_type=DataType.A_UINT32,
+                    range_type=DataType.A_INT32),
+            ]),
+            compu_phys_to_internal=CompuPhysToInternal(compu_scales=[
+                CompuScale(
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_UINT32,
+                        numerators=[0, 2],
+                        denominators=[1],
+                    ),
+                    domain_type=DataType.A_INT32,
+                    range_type=DataType.A_UINT32),
+            ]),
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_INT32)
+
+        self.assertTrue(int_compu_method.is_valid_physical_value(12))
+        self.assertFalse(int_compu_method.is_valid_physical_value(12.5))
+
 
 class TestScaleRatFuncCompuMethod(unittest.TestCase):
 
