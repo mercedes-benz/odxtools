@@ -95,6 +95,21 @@ class TestLeadingLengthInfoType(unittest.TestCase):
         dct.encode_into_pdu(value, state)
         self.assertEqual(state.coded_message.hex(), "021234")
 
+    def test_encode_leading_length_info_type_supports_bytes(self) -> None:
+        dct = LeadingLengthInfoType(
+            base_data_type=DataType.A_BYTEFIELD,
+            bit_length=8,
+        )
+
+        class Payload:
+
+            def __bytes__(self) -> bytes:
+                return bytes([0x12, 0x34])
+
+        state = EncodeState()
+        dct.encode_into_pdu(Payload(), state)
+        self.assertEqual(state.coded_message.hex(), "021234")
+
     def test_leading_length_info_type_uses_string_encoding_for_length_and_value(self) -> None:
         for base_data_type, base_type_encoding, expected in [
             (DataType.A_ASCIISTRING, None, bytes.fromhex("01e4")),

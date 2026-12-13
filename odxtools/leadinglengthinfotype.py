@@ -9,7 +9,7 @@ from .diagcodedtype import DctType, DiagCodedType
 from .encodestate import EncodeState
 from .exceptions import EncodeError, odxassert, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
-from .odxtypes import AtomicOdxType, DataType
+from .odxtypes import AtomicOdxType, BytesTypes, DataType
 from .utils import dataclass_fields_asdict
 
 
@@ -51,11 +51,13 @@ class LeadingLengthInfoType(DiagCodedType):
     @override
     def encode_into_pdu(self, internal_value: AtomicOdxType, encode_state: EncodeState) -> None:
 
-        if not isinstance(internal_value, (str, bytes, bytearray)):
+        if not isinstance(internal_value, (str, BytesTypes)):
             odxraise(
                 f"LEADING-LENGTH-INFO types can only be used for strings and byte fields, "
                 f"not {type(internal_value).__name__}", EncodeError)
             return
+        if not isinstance(internal_value, str):
+            internal_value = bytes(internal_value)
 
         byte_length = self._minimal_byte_length_of(internal_value)
 
