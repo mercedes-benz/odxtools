@@ -348,6 +348,33 @@ class TestParamLengthInfoType(unittest.TestCase):
         self.assertEqual(state.coded_message.hex(), "cc00012345")
         self.assertEqual(state.length_keys.get("length_key"), 24)
 
+    def test_encode_param_info_length_type_utf8_string(self) -> None:
+        length_key_id = OdxLinkId("param.length_key", doc_frags)
+        length_key = LengthKeyParameter(
+            odx_id=length_key_id,
+            short_name="length_key",
+            dop_ref=OdxLinkRef("DOP.uint8", doc_frags),
+            byte_position=0,
+        )
+        dct = ParamLengthInfoType(
+            base_data_type=DataType.A_UTF8STRING,
+            length_key_ref=OdxLinkRef.from_id(length_key_id),
+        )
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update({length_key_id: length_key})
+        dct._resolve_odxlinks(odxlinks)
+
+        # the implicit length key is the number of bits of the
+        # encoded string, not 8 times the number of characters
+        state = EncodeState()
+        dct.encode_into_pdu("Müller", state)
+        self.assertEqual(state.coded_message.hex(), "4dc3bc6c6c6572")
+        self.assertEqual(state.length_keys.get("length_key"), 56)
+
+        decode_state = DecodeState(
+            coded_message=bytes(state.coded_message), length_keys=dict(state.length_keys))
+        self.assertEqual(dct.decode_from_pdu(decode_state), "Müller")
+
     def test_end_to_end(self) -> None:
         # diag coded types
         diagcodedtypes = {
