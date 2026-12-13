@@ -82,6 +82,19 @@ class TestLeadingLengthInfoType(unittest.TestCase):
         dct.encode_into_pdu(bytes([0x3]), state)
         self.assertEqual(state.coded_message.hex(), "0803")
 
+    def test_encode_leading_length_info_type_bytearray(self) -> None:
+        dct = LeadingLengthInfoType(
+            base_data_type=DataType.A_BYTEFIELD,
+            bit_length=8,
+        )
+        # values of A_BYTEFIELD read from ODX files (e.g., CODED-VALUE
+        # or PHYSICAL-DEFAULT-VALUE) are bytearrays
+        value = DataType.A_BYTEFIELD.from_string("1234")
+        self.assertIsInstance(value, bytearray)
+        state = EncodeState()
+        dct.encode_into_pdu(value, state)
+        self.assertEqual(state.coded_message.hex(), "021234")
+
     def test_leading_length_info_type_uses_string_encoding_for_length_and_value(self) -> None:
         for base_data_type, base_type_encoding, expected in [
             (DataType.A_ASCIISTRING, None, bytes.fromhex("01e4")),
