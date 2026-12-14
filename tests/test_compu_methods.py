@@ -337,6 +337,45 @@ class TestLinearCompuMethod(unittest.TestCase):
         self.assertTrue(compu_method.is_valid_physical_value(-10))
         self.assertFalse(compu_method.is_valid_physical_value(-9))
 
+    def test_linear_compu_method_negative_denominator(self) -> None:
+
+        def create_compu_method(numerators: list[float],
+                                denominators: list[float]) -> LinearCompuMethod:
+            return LinearCompuMethod(
+                category=CompuCategory.LINEAR,
+                compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                    CompuScale(
+                        lower_limit=Limit(value_raw="0", value_type=DataType.A_INT32),
+                        upper_limit=Limit(value_raw="10", value_type=DataType.A_INT32),
+                        compu_rational_coeffs=CompuRationalCoeffs(
+                            value_type=DataType.A_INT32,
+                            numerators=numerators,
+                            denominators=denominators,
+                        ),
+                        domain_type=DataType.A_INT32,
+                        range_type=DataType.A_INT32),
+                ]),
+                internal_type=DataType.A_INT32,
+                physical_type=DataType.A_INT32)
+
+        # f: [0, 10] -> [-10, 0], f(x) = x / -1
+        compu_method = create_compu_method([0, 1], [-1])
+        assert compu_method.segment.physical_lower_limit is not None
+        assert compu_method.segment.physical_upper_limit is not None
+        self.assertEqual(compu_method.segment.physical_lower_limit.value_raw, "-10")
+        self.assertEqual(compu_method.segment.physical_upper_limit.value_raw, "0")
+        self.assertEqual(compu_method.convert_internal_to_physical(5), -5)
+        self.assertTrue(compu_method.is_valid_physical_value(-5))
+        self.assertFalse(compu_method.is_valid_physical_value(5))
+        self.assertEqual(compu_method.convert_physical_to_internal(-5), 5)
+
+        # f: [0, 10] -> [0, 20], f(x) = -2*x / -1
+        compu_method = create_compu_method([0, -2], [-1])
+        self.assertEqual(compu_method.convert_internal_to_physical(5), 10)
+        self.assertTrue(compu_method.is_valid_physical_value(10))
+        self.assertFalse(compu_method.is_valid_physical_value(-10))
+        self.assertEqual(compu_method.convert_physical_to_internal(10), 5)
+
 
 class TestCompuCodeCompuMethod(unittest.TestCase):
 
