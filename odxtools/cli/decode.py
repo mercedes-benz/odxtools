@@ -121,7 +121,8 @@ def hex_to_binary(data_str: str) -> bytes:
 
 
 def run(args: argparse.Namespace) -> None:
-    data = bytes.fromhex(re.sub('[^0-9a-fA-F]', '', args.data))
+    # drop the 0x of values like "0x3E 0x00" first; otherwise its 0 is read as a digit
+    data = bytes.fromhex(re.sub('[^0-9a-fA-F]', '', re.sub(r'0[xX]', '', args.data)))
     odxdb = _parser_utils.load_file(args)
     variants = args.variants
 
