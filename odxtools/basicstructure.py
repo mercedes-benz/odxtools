@@ -109,7 +109,7 @@ class BasicStructure(ComplexDop):
                 # Padding bytes are needed. We add an empty object at
                 # the position directly after the structure and let
                 # EncodeState add the padding as needed.
-                encode_state.cursor_byte_position = encode_state.origin_byte_position + self.byte_size
+                encode_state.cursor_byte_position = orig_pos + self.byte_size
                 # Padding bytes needed. these count as "used".
                 encode_state.coded_message += b"\x00" * (self.byte_size - actual_len)
                 encode_state.used_mask += b"\xff" * (self.byte_size - actual_len)

@@ -52,6 +52,14 @@ class EncodeState:
     #: in the PDU
     key_pos: dict[str, int] = field(default_factory=dict)
 
+    #: Short names of the length keys defined by the objects which are
+    #: currently being encoded
+    open_length_keys: frozenset[str] = frozenset()
+
+    #: Short names of the table keys defined by the objects which are
+    #: currently being encoded
+    open_table_keys: frozenset[str] = frozenset()
+
     #: Flag whether we are currently the last parameter of the PDU
     #: (needed for MinMaxLengthType, EndOfPduField, etc.)
     is_end_of_pdu: bool = True

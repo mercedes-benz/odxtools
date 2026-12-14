@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 import typing
-from typing import runtime_checkable
+from dataclasses import dataclass
+from typing import Any, runtime_checkable
 
 from .codec import Codec
 from .decodestate import DecodeState
@@ -92,6 +93,69 @@ def composite_codec_get_coded_const_prefix(codec: CompositeCodec,
     return encode_state.coded_message
 
 
+@dataclass
+class _ShadowedKeys:
+    """The keys of the enclosing objects while a composite codec object is processed"""
+
+    open_length_keys: frozenset[str]
+    open_table_keys: frozenset[str]
+    length_keys: dict[str, Any]
+    table_keys: dict[str, Any]
+
+
+def _enter_key_scope(codec: CompositeCodec, state: EncodeState | DecodeState) -> _ShadowedKeys:
+    """Prepare the state for the length- and table keys defined by a codec object
+
+    The values of keys are stored by short name, but different objects
+    may define keys exhibiting the same name. Existing values for the
+    keys of `codec` thus have to be removed: They either belong to an
+    object which has already been fully processed (e.g., the previous
+    item of a field) or to an enclosing object. The latter are still
+    needed, i.e., they must be reinstated using `_leave_key_scope()`.
+    """
+    from .parameters.lengthkeyparameter import LengthKeyParameter
+    from .parameters.tablekeyparameter import TableKeyParameter
+
+    result = _ShadowedKeys(
+        open_length_keys=state.open_length_keys,
+        open_table_keys=state.open_table_keys,
+        length_keys={},
+        table_keys={})
+    for param in codec.parameters:
+        name = param.short_name
+        if isinstance(param, LengthKeyParameter):
+            result.length_keys[name] = state.length_keys.pop(name, None)
+        elif isinstance(param, TableKeyParameter):
+            result.table_keys[name] = state.table_keys.pop(name, None)
+
+    state.open_length_keys = state.open_length_keys | frozenset(result.length_keys)
+    state.open_table_keys = state.open_table_keys | frozenset(result.table_keys)
+
+    return result
+
+
+def _leave_key_scope(state: EncodeState | DecodeState, shadowed: _ShadowedKeys) -> None:
+    """Reinstate the values of the keys defined by the enclosing objects"""
+    state.open_length_keys = shadowed.open_length_keys
+    state.open_table_keys = shadowed.open_table_keys
+
+    keys: dict[str, Any]
+    for keys, orig_values, open_keys in (
+        (state.length_keys, shadowed.length_keys, shadowed.open_length_keys),
+        (state.table_keys, shadowed.table_keys, shadowed.open_table_keys),
+    ):
+        for name, value in orig_values.items():
+            if name not in open_keys:
+                # no enclosing object defines such a key
+                continue
+
+            if value is None:
+                # the enclosing object has not determined its value yet
+                keys.pop(name, None)
+            else:
+                keys[name] = value
+
+
 def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: ParameterValue | None,
                                     encode_state: EncodeState) -> None:
     from .parameters.lengthkeyparameter import LengthKeyParameter
@@ -121,6 +185,13 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
             if param_value_name not in param_names:
                 odxraise(f"Value for unknown parameter '{param_value_name}' specified "
                          f"for composite codec object {codec.short_name}")
+
+    # the positions of length- and table keys are only used while the
+    # object to which they belong is encoded
+    orig_key_pos = encode_state.key_pos
+    encode_state.key_pos = {}
+
+    shadowed_keys = _enter_key_scope(codec, encode_state)
 
     for param in codec.parameters:
         if id(param) == id(codec.parameters[-1]):
@@ -158,6 +229,7 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
     # encode the length- and table keys. This cannot be done above
     # because we allow these to be defined implicitly (i.e. they
     # are defined by their respective users)
+    orig_cursor = encode_state.cursor_byte_position
     for param in codec.parameters:
         if not isinstance(param, (LengthKeyParameter, TableKeyParameter)):
             # the current parameter is neither a length- nor a table key
@@ -165,6 +237,13 @@ def composite_codec_encode_into_pdu(codec: CompositeCodec, physical_value: Param
 
         # Encode the value of the key parameter into the message
         param.encode_value_into_pdu(encode_state=encode_state)
+
+    # writing the key values moved the cursor back to the keys. Restore
+    # it, so that the next object is located after the last parameter
+    # (like when decoding).
+    encode_state.cursor_byte_position = orig_cursor
+    encode_state.key_pos = orig_key_pos
+    _leave_key_scope(encode_state, shadowed_keys)
 
     encode_state.origin_byte_position = orig_origin
 
@@ -177,12 +256,16 @@ def composite_codec_decode_from_pdu(codec: CompositeCodec,
     orig_origin = decode_state.origin_byte_position
     decode_state.origin_byte_position = decode_state.cursor_byte_position
 
+    shadowed_keys = _enter_key_scope(codec, decode_state)
+
     result = {}
     for param in codec.parameters:
         value = param.decode_from_pdu(decode_state)
 
         decode_state.journal.append((param, value))
         result[param.short_name] = value
+
+    _leave_key_scope(decode_state, shadowed_keys)
 
     # decoding of the composite codec object finished. go back the
     # original origin.
