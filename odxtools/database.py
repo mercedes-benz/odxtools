@@ -72,7 +72,10 @@ class Database:
             if p.suffix.lower().startswith(".odx"):
                 root = ElementTree.parse(pdx_zip.open(zip_member)).getroot()
                 self.add_odx_xml_tree(root)
-            elif p.name.lower() == "index.xml":
+            elif zip_member.lower() == "index.xml":
+                # only the catalog in the root of the archive names
+                # the database. An "index.xml" in a subfolder is just
+                # an auxiliary file
                 root = ElementTree.parse(pdx_zip.open(zip_member)).getroot()
                 db_short_name = odxrequire(root.findtext("SHORT-NAME"))
                 self.short_name = db_short_name
