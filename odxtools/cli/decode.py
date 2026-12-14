@@ -128,9 +128,12 @@ def hex_to_binary(data_str: str) -> bytes:
             continue
         if token[:2] in ("0x", "0X"):
             token = token[2:]
-        if not token:
-            raise ValueError(f"Empty hex value in '{data_str}'")
+            if not token:
+                raise ValueError(f"Empty hex value in '{data_str}'")
         result += bytes.fromhex(token)
+
+    if data_str.strip() and not result:
+        raise ValueError(f"No hex values found in '{data_str}'")
 
     return bytes(result)
 

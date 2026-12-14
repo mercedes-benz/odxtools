@@ -113,7 +113,8 @@ class TestCommandLineTools(unittest.TestCase):
                      " 3E 00 "):
             self.assertEqual(decode.hex_to_binary(data), bytes([0x3E, 0x00]), data)
 
-        for data in ("0x3 0x0", "10x200", "0x", "0x 3E", "3G 0Z", "garbage", "3 E 00"):
+        for data in ("0x3 0x0", "10x200", "0x", "0x 3E", "3G 0Z", "garbage", "3 E 00", ",,,", ":::",
+                     "---"):
             with self.assertRaises(ValueError, msg=data):
                 decode.hex_to_binary(data)
 
