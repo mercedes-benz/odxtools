@@ -6,9 +6,12 @@ from unittest.mock import patch
 from packaging.version import Version
 
 from odxtools.description import Description
-from odxtools.exceptions import OdxError, odxrequire
+from odxtools.encodestate import EncodeState
+from odxtools.exceptions import DecodeError, EncodeError, OdxError, odxrequire
 from odxtools.loadfile import load_pdx_file
+from odxtools.odxlink import OdxLinkRef
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
+from odxtools.parameters.tablekeyparameter import TableKeyParameter
 from odxtools.parameters.valueparameter import ValueParameter
 from odxtools.utils import retarget_snrefs
 
@@ -216,6 +219,56 @@ class TestEnDecode(unittest.TestCase):
         # correctly
         resp = decoded_resp[0]
         self.assertEqual(resp.param_dict['temperature'], 35)
+
+    def test_code_static_table_row(self) -> None:
+        """en- and decode a table key which references a fixed table row"""
+        # use a separate database because the table key gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        raw_layer = db.diag_layers.somersault_base_variant.diag_layer_raw
+        table_key = raw_layer.positive_responses.status_report.parameters.last_pos_response_key
+        assert isinstance(table_key, TableKeyParameter)
+        table_key.table_row_ref = OdxLinkRef.from_id(table_key.table.table_rows.none.odx_id)
+        table_key.table_ref = None
+        db.refresh()
+
+        pr = db.ecus.somersault_assiduous.services.report_status.positive_responses.status_report
+        table_key = pr.parameters.last_pos_response_key
+        assert isinstance(table_key, TableKeyParameter)
+        self.assertEqual(odxrequire(table_key.table_row).short_name, "none")
+
+        # the key can be omitted or specified explicitly
+        resp_data = pr.encode(
+            dizzyness_level=12, happiness_level=100, last_pos_response=("none", 123))
+        self.assertEqual(resp_data.hex(), "620c64007b")
+        resp_data = pr.encode(
+            dizzyness_level=12,
+            happiness_level=100,
+            last_pos_response_key="none",
+            last_pos_response=("none", 123))
+        self.assertEqual(resp_data.hex(), "620c64007b")
+
+        decoded_resp_data = pr.decode(resp_data)
+        self.assertEqual(decoded_resp_data["last_pos_response_key"], "none")
+        self.assertEqual(decoded_resp_data["last_pos_response"], ("none", 123))
+
+        # the key is encoded even if there is no table struct using it
+        encode_state = EncodeState()
+        table_key.encode_placeholder_into_pdu(None, encode_state)
+        table_key.encode_value_into_pdu(encode_state)
+        self.assertEqual(encode_state.coded_message.hex(), "00000000")
+        self.assertEqual(encode_state.used_mask.hex(), "000000ff")
+
+        # other table rows are rejected when encoding...
+        with self.assertRaises(EncodeError):
+            pr.encode(
+                dizzyness_level=12,
+                happiness_level=100,
+                last_pos_response_key="forward_grudging",
+                last_pos_response=("none", 123))
+
+        # ... and when decoding
+        with self.assertRaises(DecodeError):
+            pr.decode(bytes.fromhex("620c64037b"))
 
     def test_code_table_params(self) -> None:
         """en- and decode table parameters"""
