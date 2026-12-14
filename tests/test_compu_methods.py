@@ -21,6 +21,7 @@ from odxtools.compumethods.intervaltype import IntervalType
 from odxtools.compumethods.limit import Limit
 from odxtools.compumethods.linearcompumethod import LinearCompuMethod
 from odxtools.compumethods.ratfunccompumethod import RatFuncCompuMethod
+from odxtools.compumethods.scalelinearcompumethod import ScaleLinearCompuMethod
 from odxtools.compumethods.scaleratfunccompumethod import ScaleRatFuncCompuMethod
 from odxtools.compumethods.tabintpcompumethod import TabIntpCompuMethod
 from odxtools.compumethods.texttablecompumethod import TexttableCompuMethod
@@ -375,6 +376,53 @@ class TestLinearCompuMethod(unittest.TestCase):
         self.assertTrue(compu_method.is_valid_physical_value(10))
         self.assertFalse(compu_method.is_valid_physical_value(-10))
         self.assertEqual(compu_method.convert_physical_to_internal(10), 5)
+
+
+class TestScaleLinearCompuMethod(unittest.TestCase):
+
+    def test_scale_linear_compu_method_negative_denominator(self) -> None:
+
+        def create_scale(lower: str, upper: str, numerators: list[float],
+                         denominators: list[float]) -> CompuScale:
+            return CompuScale(
+                lower_limit=Limit(value_raw=lower, value_type=DataType.A_INT32),
+                upper_limit=Limit(value_raw=upper, value_type=DataType.A_INT32),
+                compu_rational_coeffs=CompuRationalCoeffs(
+                    value_type=DataType.A_INT32,
+                    numerators=numerators,
+                    denominators=denominators,
+                ),
+                domain_type=DataType.A_INT32,
+                range_type=DataType.A_INT32)
+
+        def create_compu_method(scales: list[CompuScale]) -> ScaleLinearCompuMethod:
+            return ScaleLinearCompuMethod(
+                category=CompuCategory.SCALE_LINEAR,
+                compu_internal_to_phys=CompuInternalToPhys(compu_scales=scales),
+                internal_type=DataType.A_INT32,
+                physical_type=DataType.A_INT32)
+
+        # f(x) = x on [0, 10] and f(x) = -x / -1 on [10, 20]: both
+        # segments are increasing, so the function can be inverted
+        compu_method = create_compu_method([
+            create_scale("0", "10", [0, 1], [1]),
+            create_scale("10", "20", [0, -1], [-1]),
+        ])
+        self.assertEqual(compu_method.convert_internal_to_physical(15), 15)
+        self.assertEqual(compu_method.convert_physical_to_internal(15), 15)
+        self.assertEqual(compu_method.convert_physical_to_internal(5), 5)
+
+        # f(x) = x on [0, 10] and f(x) = (-20 + x) / -1 on [10, 20]:
+        # the function increases and then decreases, so physical
+        # values like 5 do not have a unique internal value
+        compu_method = create_compu_method([
+            create_scale("0", "10", [0, 1], [1]),
+            create_scale("10", "20", [-20, 1], [-1]),
+        ])
+        self.assertEqual(compu_method.convert_internal_to_physical(5), 5)
+        self.assertEqual(compu_method.convert_internal_to_physical(15), 5)
+        with self.assertRaises(EncodeError):
+            compu_method.convert_physical_to_internal(5)
 
 
 class TestCompuCodeCompuMethod(unittest.TestCase):
