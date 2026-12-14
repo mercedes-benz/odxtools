@@ -108,11 +108,14 @@ class TestCommandLineTools(unittest.TestCase):
         UtilFunctions.run_decode_tool(data="3E 00", ecu_variants=["somersault_lazy"])
         UtilFunctions.run_decode_tool(data="3E 00")
 
-    @patch("odxtools.cli.decode.print_summary")
-    def test_decode_tool_ignores_0x_prefixes(self, print_summary: MagicMock) -> None:
-        for data in ("3E 00", "3E00", "0x3E 0x00", "0x3E00", "0X3e 0X00"):
-            UtilFunctions.run_decode_tool(data=data)
-            self.assertEqual(print_summary.call_args.kwargs["data"], bytes([0x3E, 0x00]), data)
+    def test_decode_hex_to_binary(self) -> None:
+        for data in ("3E 00", "3E00", "0x3E 0x00", "0x3E00", "0X3e 0X00", "3e,00", "3E:00", "3E-00",
+                     " 3E 00 "):
+            self.assertEqual(decode.hex_to_binary(data), bytes([0x3E, 0x00]), data)
+
+        for data in ("0x3 0x0", "10x200", "0x", "0x 3E", "3G 0Z", "garbage", "3 E 00"):
+            with self.assertRaises(ValueError, msg=data):
+                decode.hex_to_binary(data)
 
     def test_find_tool(self) -> None:
         UtilFunctions.run_find_tool(service_names=["headstand"])
