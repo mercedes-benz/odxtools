@@ -53,6 +53,7 @@ def test_segmented_frame_lengths(frame_length: int, payload_length: int) -> None
         complete.assert_called_once_with(1, payload)
         sequence_error.assert_not_called()
         assert decoder.telegram_data(0) is None
+        assert decoder.telegram_data(1) is None
 
 
 @pytest.mark.parametrize("format_name", ["normal", "log"])
@@ -123,3 +124,97 @@ def test_sequence_errors_call_both_callbacks(with_first_frame: bool) -> None:
         assert list(decoder.decode_rx_frame(0x123, b"\x22gh")) == []
         sequence_error.assert_called_once_with(0, 1, 2)
         protocol_error.assert_called_once()
+    assert decoder.telegram_data(0) is None
+
+
+def test_completed_segmented_telegram_clears_state_and_rejects_trailing_cf() -> None:
+    decoder = IsoTpStateMachine(0x123)
+    assert list(decoder.decode_rx_frame(0x123, b"\x10\x08abcdef")) == []
+    assert list(decoder.decode_rx_frame(0x123, b"\x21gh\xcc\xcc\xcc\xcc\xcc\xcc")) == [
+        (0x123, b"abcdefgh")
+    ]
+    assert decoder.telegram_data(0) is None
+
+    with patch.object(decoder, "on_protocol_error") as protocol_error, patch.object(
+            decoder, "on_sequence_error") as sequence_error, patch.object(
+                decoder, "on_consecutive_frame") as consecutive, patch.object(
+                    decoder, "on_telegram_complete") as complete:
+        assert list(decoder.decode_rx_frame(0x123, b"\x22ijklmnop")) == []
+        sequence_error.assert_called_once_with(0, 1, 2)
+        protocol_error.assert_called_once_with(0, "Consecutive frame received before first frame")
+        consecutive.assert_not_called()
+        complete.assert_not_called()
+
+    # A subsequent segmented telegram on the same CAN ID decodes normally.
+    assert list(decoder.decode_rx_frame(0x123, b"\x10\x08123456")) == []
+    assert list(decoder.decode_rx_frame(0x123, b"\x2178\xcc\xcc\xcc\xcc\xcc\xcc")) == [
+        (0x123, b"12345678")
+    ]
+
+
+def test_single_frame_aborts_in_progress_reassembly() -> None:
+    decoder = IsoTpStateMachine(0x123)
+    assert list(decoder.decode_rx_frame(0x123, b"\x10\x0dabcdef")) == []
+    assert decoder.telegram_data(0) == bytearray(b"abcdef")
+
+    # An invalid single frame is ignored without aborting the active transfer.
+    with patch.object(decoder, "on_protocol_error") as protocol_error:
+        assert list(decoder.decode_rx_frame(0x123, b"\x081234567")) == []
+        protocol_error.assert_called_once_with(0, "Invalid ISO-TP single frame length")
+    assert decoder.telegram_data(0) == bytearray(b"abcdef")
+
+    # A valid single frame terminates the active segmented reception.
+    assert list(decoder.decode_rx_frame(0x123, b"\x02xy\xcc\xcc\xcc\xcc\xcc")) == [(0x123, b"xy")]
+    assert decoder.telegram_data(0) is None
+
+    with patch.object(decoder, "on_protocol_error") as protocol_error:
+        assert list(decoder.decode_rx_frame(0x123, b"\x21ghijklm")) == []
+        protocol_error.assert_called_once_with(0, "Consecutive frame received before first frame")
+
+
+def test_sequence_error_aborts_reassembly_across_sequence_rollover() -> None:
+    decoder = IsoTpStateMachine(0x123)
+    assert list(decoder.decode_rx_frame(0x123, b"\x10\x0dabcdef")) == []
+
+    # Drop SN=1 and send SN=2..15, 0, 1; wrapped SN=1 must not splice onto the aborted first frame.
+    for sn in [*range(2, 16), 0, 1]:
+        frame = bytes([0x20 | sn]) + b"1234567"
+        assert list(decoder.decode_rx_frame(0x123, frame)) == []
+    assert decoder.telegram_data(0) is None
+
+
+@pytest.mark.parametrize("frame,expected_error", [
+    (b"", "Empty CAN frame"),
+    (b"\x04ab", "Invalid ISO-TP single frame length"),
+    (b"\x08abcdefg", "Invalid ISO-TP single frame length"),
+    (b"\x0fabcdefg", "Invalid ISO-TP single frame length"),
+    (b"\x21", "ISO-TP consecutive frame has fewer than two bytes"),
+])
+def test_empty_and_truncated_frames_report_protocol_error(frame: bytes,
+                                                          expected_error: str) -> None:
+    decoder = IsoTpStateMachine(0x123)
+    with patch.object(decoder, "on_protocol_error") as error, patch.object(
+            decoder, "on_telegram_complete") as complete:
+        assert list(decoder.decode_rx_frame(0x123, frame)) == []
+        error.assert_called_once_with(0, expected_error)
+        complete.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "empty_line",
+    [
+        "can0  123  [0]",
+        "(123.456) can0 123#",
+        "(123.456) can0 123##1",
+    ],
+)
+def test_read_telegrams_handles_empty_candump_frames(empty_line: str) -> None:
+    lines = f"{empty_line}\n(123.457) can0 123#03616263\n"
+    decoder = IsoTpStateMachine(0x123)
+
+    async def read() -> list[tuple[int, bytes]]:
+        return [telegram async for telegram in decoder.read_telegrams(StringIO(lines))]
+
+    with patch.object(decoder, "on_protocol_error") as error:
+        assert asyncio.run(read()) == [(0x123, b"abc")]
+        error.assert_called_once_with(0, "Empty CAN frame")
