@@ -11,6 +11,7 @@ from .limit import Limit
 class RatFuncSegment:
     """Helper class to represent a segment of a piecewise rational function.
     """
+    domain_type: DataType
     value_type: DataType
 
     numerator_coeffs: list[int | float] = field(default_factory=list)
@@ -36,6 +37,7 @@ class RatFuncSegment:
             denominator_coeffs=denominator_coeffs,
             lower_limit=lower_limit,
             upper_limit=upper_limit,
+            domain_type=scale.domain_type,
             value_type=scale.range_type)
 
     def convert(self, value: AtomicOdxType) -> float | int:
@@ -67,7 +69,7 @@ class RatFuncSegment:
     def applies(self, value: AtomicOdxType) -> bool:
         """Returns True iff the segment is applicable to a given internal value"""
         # Do type checks
-        expected_type = self.value_type.python_type
+        expected_type = self.domain_type.python_type
         if issubclass(expected_type, float):
             if not isinstance(value, (int, float)):
                 return False
