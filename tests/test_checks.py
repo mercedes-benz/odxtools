@@ -228,10 +228,14 @@ class TestCodecEnumeration(unittest.TestCase):
         odxdb = odxtools.load_pdx_file("./examples/somersault.pdx")
 
         via_link_database = {
-            id(obj) for obj in odxdb.odxlinks.objects() if isinstance(obj, CompositeCodec)
+            id(obj)
+            for obj in odxdb.odxlinks.objects()
+            if isinstance(obj, CompositeCodec)
         }
         via_dataclass_walk = {
-            id(obj) for obj in odxdb.dataclass_objects if isinstance(obj, CompositeCodec)
+            id(obj)
+            for obj in odxdb.dataclass_objects
+            if isinstance(obj, CompositeCodec)
         }
 
         self.assertEqual(via_link_database, via_dataclass_walk)
