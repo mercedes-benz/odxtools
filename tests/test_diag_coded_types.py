@@ -351,6 +351,43 @@ class TestStandardLengthType(unittest.TestCase):
                 for value in [min_value - 1, max_value + 1]:
                     self.assertRaises(EncodeError, dct.encode_into_pdu, value, EncodeState())
 
+    def test_encode_standard_length_type_signed_short_bit_lengths(self) -> None:
+        # a 1-bit signed integer can hold {-1, 0} in two's complement and
+        # only 0 for one's complement and sign-magnitude
+        for encoding, valid, invalid in [
+            (Encoding.TWOC, [-1, 0], [-2, 1]),
+            (Encoding.ONEC, [0], [-1, 1]),
+            (Encoding.SM, [0], [-1, 1]),
+        ]:
+            with self.subTest(encoding=encoding):
+                dct = StandardLengthType(
+                    base_data_type=DataType.A_INT32,
+                    base_type_encoding=encoding,
+                    bit_length=1,
+                )
+                for value in valid:
+                    state = EncodeState()
+                    dct.encode_into_pdu(value, state)
+                    self.assertEqual(
+                        dct.decode_from_pdu(DecodeState(bytes(state.coded_message))), value)
+                for value in invalid:
+                    self.assertRaises(EncodeError, dct.encode_into_pdu, value, EncodeState())
+
+        # a signed integer cannot be encoded using zero bits
+        for encoding, values in [
+            (Encoding.TWOC, [-1, 0]),
+            (Encoding.ONEC, [-1, 0]),
+            (Encoding.SM, [0]),
+        ]:
+            with self.subTest(encoding=encoding, bit_length=0):
+                dct = StandardLengthType(
+                    base_data_type=DataType.A_INT32,
+                    base_type_encoding=encoding,
+                    bit_length=0,
+                )
+                for value in values:
+                    self.assertRaises(EncodeError, dct.encode_into_pdu, value, EncodeState())
+
     def test_encode_standard_length_type_signed_bit_mask(self) -> None:
         # negative values are masked before they are encoded
         for bit_mask, is_condensed, value, expected in [

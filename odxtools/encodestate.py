@@ -193,7 +193,8 @@ class EncodeState:
             max_abs = 1 << max(bit_length - 1, 0)
             min_value = -max_abs if base_type_encoding in (None, Encoding.TWOC) else 1 - max_abs
             if raw_value.bit_length() > bit_length or (check_signed_range and
-                                                       not min_value <= internal_value < max_abs):
+                                                       (bit_length == 0 or
+                                                        not min_value <= internal_value < max_abs)):
                 odxraise(
                     f"The value '{internal_value!r}' cannot be encoded using "
                     f"{bit_length} bits.", EncodeError)
