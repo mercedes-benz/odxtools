@@ -13,12 +13,39 @@ import jinja2
 import odxtools
 
 from .database import Database
+from .exceptions import OdxError, odxraise
 from .odxlink import DocType, OdxDocFragment, OdxLinkRef
 from .odxtypes import bool_to_odxstr
+from .utils import is_short_name
 
 
 def jinja2_odxraise_helper(msg: str) -> None:
     raise Exception(msg)
+
+
+def _validate_pdx_member_name(member_name: str) -> str:
+    if (not member_name or member_name in {".", ".."} or "/" in member_name or
+            "\\" in member_name or ":" in member_name or
+            any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in member_name)):
+        raise OdxError(f"Invalid PDX archive member name {member_name!r}")
+
+    return member_name
+
+
+def _make_category_member_name(short_name: str, suffix: str) -> str:
+    if not is_short_name(short_name):
+        odxraise(f"Category SHORT-NAME {short_name!r} is not a valid ODX short name")
+
+    _validate_pdx_member_name(short_name)
+    return _validate_pdx_member_name(f"{short_name}{suffix}")
+
+
+def _make_auxiliary_member_name(output_file_name: str) -> str:
+    zf_name = output_file_name.replace("\\", "/").rsplit("/", 1)[-1]
+    if ":" in zf_name:
+        raise OdxError(f"Invalid PDX auxiliary member name {output_file_name!r}")
+
+    return _validate_pdx_member_name(zf_name)
 
 
 def make_xml_attrib(attrib_name: str, attrib_val: Any | None) -> str:
@@ -121,6 +148,7 @@ def write_pdx_file(
                 in_path.append(template_file_name)
                 in_file_name = os.path.sep.join(in_path)
 
+                template_file_name = _validate_pdx_member_name(template_file_name)
                 template_file_stats = os.stat(in_file_name)
                 template_file_cdate = datetime.datetime.fromtimestamp(template_file_stats.st_ctime)
                 template_file_creation_date = template_file_cdate.strftime("%Y-%m-%dT%H:%M:%S")
@@ -148,7 +176,7 @@ def write_pdx_file(
                 else:
                     mime_type = "application/octet-stream"
 
-            zf_name = os.path.basename(output_file_name)
+            zf_name = _make_auxiliary_member_name(output_file_name)
             with zf.open(zf_name, "w") as out_file:
                 file_index.append((zf_name, creation_date, mime_type))
                 out_file.write(data_file.read())
@@ -172,7 +200,7 @@ def write_pdx_file(
         # write the flash description objects
         flash_tpl = jinja_env.get_template("flash.odx-f.xml.jinja2")
         for flash in database.flashs:
-            zf_file_name = f"{flash.short_name}.odx-f"
+            zf_file_name = _make_category_member_name(flash.short_name, ".odx-f")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-f"
 
@@ -189,7 +217,7 @@ def write_pdx_file(
         for dlc in database.diag_layer_containers:
             jinja_vars["dlc"] = dlc
 
-            file_name = f"{dlc.short_name}.odx-d"
+            file_name = _make_category_member_name(dlc.short_name, ".odx-d")
             file_cdate = datetime.datetime.now()
             creation_date = file_cdate.strftime("%Y-%m-%dT%H:%M:%S")
             mime_type = "application/x-asam.odx.odx-d"
@@ -202,7 +230,7 @@ def write_pdx_file(
         multiple_ecu_jobs_spec_tpl = jinja_env.get_template(
             "multiple-ecu-job-spec.odx-m.xml.jinja2")
         for multiple_ecu_job_spec in database.multiple_ecu_job_specs:
-            zf_file_name = f"{multiple_ecu_job_spec.short_name}.odx-m"
+            zf_file_name = _make_category_member_name(multiple_ecu_job_spec.short_name, ".odx-m")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-m"
 
@@ -217,7 +245,7 @@ def write_pdx_file(
         # write the communication parameter specs
         comparam_spec_tpl = jinja_env.get_template("comparam-spec.odx-c.xml.jinja2")
         for comparam_spec in database.comparam_specs:
-            zf_file_name = f"{comparam_spec.short_name}.odx-c"
+            zf_file_name = _make_category_member_name(comparam_spec.short_name, ".odx-c")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-c"
 
@@ -232,7 +260,7 @@ def write_pdx_file(
         # write the communication parameter subsets
         comparam_subset_tpl = jinja_env.get_template("comparam-subset.odx-cs.xml.jinja2")
         for comparam_subset in database.comparam_subsets:
-            zf_file_name = f"{comparam_subset.short_name}.odx-cs"
+            zf_file_name = _make_category_member_name(comparam_subset.short_name, ".odx-cs")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-cs"
 
@@ -247,7 +275,7 @@ def write_pdx_file(
         # write the ECU-config objects
         ecu_config_tpl = jinja_env.get_template("ecu_config.odx-e.xml.jinja2")
         for ecu_config in database.ecu_configs:
-            zf_file_name = f"{ecu_config.short_name}.odx-e"
+            zf_file_name = _make_category_member_name(ecu_config.short_name, ".odx-e")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-e"
 
@@ -262,7 +290,7 @@ def write_pdx_file(
         # write the vehicle info specification objects
         vehicle_info_spec_tpl = jinja_env.get_template("vehicle_info_spec.odx-v.xml.jinja2")
         for vehicle_info_spec in database.vehicle_info_specs:
-            zf_file_name = f"{vehicle_info_spec.short_name}.odx-v"
+            zf_file_name = _make_category_member_name(vehicle_info_spec.short_name, ".odx-v")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-v"
 
@@ -277,7 +305,7 @@ def write_pdx_file(
         # write the function dictionary objects
         function_dictionary_tpl = jinja_env.get_template("function_dictionary.odx-fd.xml.jinja2")
         for function_dictionary in database.function_dictionaries:
-            zf_file_name = f"{function_dictionary.short_name}.odx-fd"
+            zf_file_name = _make_category_member_name(function_dictionary.short_name, ".odx-fd")
             zf_file_cdate = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             zf_mime_type = "application/x-asam.odx.odx-fd"
 
