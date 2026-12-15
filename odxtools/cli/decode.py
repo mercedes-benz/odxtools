@@ -117,11 +117,29 @@ def add_subparser(subparsers: SubparsersList) -> None:
 
 
 def hex_to_binary(data_str: str) -> bytes:
-    return bytes.fromhex(data_str)
+    """Convert hex bytes like "3E 00", "0x3E 0x00" or "01,02" to bytes
+
+    Values may be separated by whitespace, commas, colons or dashes and may
+    start with "0x". Anything else is an error instead of being dropped.
+    """
+    result = bytearray()
+    for token in re.split(r"[\s,:-]+", data_str.strip()):
+        if not token:
+            continue
+        if token[:2] in ("0x", "0X"):
+            token = token[2:]
+            if not token:
+                raise ValueError(f"Empty hex value in '{data_str}'")
+        result += bytes.fromhex(token)
+
+    if data_str.strip() and not result:
+        raise ValueError(f"No hex values found in '{data_str}'")
+
+    return bytes(result)
 
 
 def run(args: argparse.Namespace) -> None:
-    data = bytes.fromhex(re.sub('[^0-9a-fA-F]', '', args.data))
+    data = hex_to_binary(args.data)
     odxdb = _parser_utils.load_file(args)
     variants = args.variants
 
