@@ -94,8 +94,13 @@ class EncodeState:
         base_type_encoding: Encoding | None,
         is_highlow_byte_order: bool,
         used_mask: bytes | None,
+        check_signed_range: bool = True,
     ) -> None:
-        """Convert the internal_value to bytes and emplace this into the PDU"""
+        """Convert the internal_value to bytes and emplace this into the PDU
+
+        `check_signed_range` can be disabled if the internal value is
+        already a raw bit pattern (e.g. after a bit mask was applied).
+        """
 
         raw_value: AtomicOdxType
 
@@ -183,7 +188,13 @@ class EncodeState:
             if not isinstance(raw_value, int):
                 odxraise(f"Expected integer raw value for A_INT32, got {type(raw_value).__name__}",
                          EncodeError)
-            if raw_value.bit_length() > bit_length:
+            # the raw value of an out-of-range signed integer may still
+            # fit into the available bits, so check the internal value
+            max_abs = 1 << max(bit_length - 1, 0)
+            min_value = -max_abs if base_type_encoding in (None, Encoding.TWOC) else 1 - max_abs
+            if raw_value.bit_length() > bit_length or (check_signed_range and
+                                                       (bit_length == 0 or
+                                                        not min_value <= internal_value < max_abs)):
                 odxraise(
                     f"The value '{internal_value!r}' cannot be encoded using "
                     f"{bit_length} bits.", EncodeError)
