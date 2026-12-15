@@ -29,20 +29,19 @@ class _ListAvailableRules(argparse.Action):
         parser.exit()
 
 
-class _DisableRules(argparse.Action):
-    """Collect rule names, rejecting the ones no rule has."""
+class _DisableRule(argparse.Action):
+    """Collect one rule name per occurrence, rejecting the ones no rule has."""
 
     def __call__(self,
                  parser: argparse.ArgumentParser,
                  namespace: argparse.Namespace,
                  values: str | Sequence[Any] | None,
                  option_string: str | None = None) -> None:
-        names = [values] if isinstance(values, str) else list(values or [])
+        name = values
         known = {rule.name for rule in DEFAULT_RULES}
-        if unknown := [name for name in names if name not in known]:
-            parser.error(f"{option_string}: unknown rule(s) {', '.join(unknown)}; "
-                         f"see --list-available-rules")
-        setattr(namespace, self.dest, [*getattr(namespace, self.dest, []), *names])
+        if name not in known:
+            parser.error(f"{option_string}: unknown rule {name!r}; see --list-available-rules")
+        setattr(namespace, self.dest, [*getattr(namespace, self.dest, []), name])
 
 
 def add_subparser(subparsers: SubparsersList) -> None:
@@ -79,13 +78,14 @@ def add_subparser(subparsers: SubparsersList) -> None:
     )
 
     parser.add_argument(
-        "--disable-rules",
-        action=_DisableRules,
-        nargs="+",
+        "--disable-rule",
+        action=_DisableRule,
         default=[],
+        dest="disable_rules",
         metavar="NAME",
         required=False,
-        help="Skip the rules with these names (see --list-available-rules)",
+        help="Skip the rule with this name (see --list-available-rules); repeat to skip more "
+        "than one",
     )
 
 

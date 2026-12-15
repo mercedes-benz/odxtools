@@ -41,7 +41,7 @@ class Finding:
     severity: Severity
 
     #: the object the finding is about
-    object: Any
+    affected_object: Any
 
     #: what was found, in one sentence, naming the objects involved
     message: str
@@ -49,13 +49,13 @@ class Finding:
     @property
     def odx_id(self) -> OdxLinkId | None:
         """The ODX ID of the object, or ``None`` if it has none."""
-        odx_id = getattr(self.object, "odx_id", None)
+        odx_id = getattr(self.affected_object, "odx_id", None)
         return odx_id if isinstance(odx_id, OdxLinkId) else None
 
     @property
     def short_name(self) -> str | None:
         """The short name of the object, or ``None`` if it has none."""
-        short_name = getattr(self.object, "short_name", None)
+        short_name = getattr(self.affected_object, "short_name", None)
         return short_name if isinstance(short_name, str) else None
 
     @property
@@ -77,7 +77,7 @@ class Finding:
         return ".".join([*doc_names, short_name])
 
     def __str__(self) -> str:
-        where = self.short_name_path or type(self.object).__name__
+        where = self.short_name_path or type(self.affected_object).__name__
         if (odx_id := self.odx_id) is not None:
             where = f"{where} ({odx_id.local_id})"
         return f"{where}: {self.severity.name.lower()}: {self.message} [{self.rule}]"

@@ -78,7 +78,7 @@ class OverlappingParameters:
             "(cf. NRC-CONST, ASAM MCD-2 D (ODX) 2.2, section 7.3.5.4, p. 79)")
 
     def check(self, database: Database) -> Iterable[Finding]:
-        for codec in database.odxlinks.objects():
+        for codec in database.dataclass_objects:
             if not is_composite_codec(codec):
                 continue
             placed, skipped = _place(codec)
@@ -87,7 +87,7 @@ class OverlappingParameters:
                 yield Finding(
                     rule=self.name,
                     severity=Severity.DEBUG,
-                    object=codec,
+                    affected_object=codec,
                     message=(f"{skipped} of {skipped + len(placed)} parameters have no "
                              f"statically known position and length and were not compared"),
                 )
@@ -99,7 +99,7 @@ class OverlappingParameters:
                 yield Finding(
                     rule=self.name,
                     severity=Severity.INFO,
-                    object=codec,
+                    affected_object=codec,
                     message=(f"parameters '{a.short_name}' (bits {a_span[0]}..{a_span[1] - 1}) "
                              f"and '{b.short_name}' (bits {b_span[0]}..{b_span[1] - 1}) "
                              f"share bits"),

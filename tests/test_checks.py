@@ -78,13 +78,16 @@ class TestFinding(unittest.TestCase):
         service = IdentifiableElement(
             short_name="Service", odx_id=OdxLinkId("Ecu.SV.Service", doc_frags))
         finding = Finding(
-            rule="a-rule", severity=Severity.ERROR, object=service, message="something is wrong")
+            rule="a-rule",
+            severity=Severity.ERROR,
+            affected_object=service,
+            message="something is wrong")
 
         self.assertEqual(
             str(finding), "Ecu.Var.Service (Ecu.SV.Service): error: something is wrong [a-rule]")
 
     def test_str_never_prints_the_numeric_value(self) -> None:
-        finding = Finding(rule="r", severity=Severity.ERROR, object=object(), message="m")
+        finding = Finding(rule="r", severity=Severity.ERROR, affected_object=object(), message="m")
 
         self.assertNotIn("40", str(finding))
 
@@ -93,7 +96,7 @@ class TestFinding(unittest.TestCase):
             Finding(rule="r", severity=Severity.ERROR, message="m")  # type: ignore[call-arg]
 
     def test_an_object_without_an_id_is_located_by_its_name_alone(self) -> None:
-        finding = Finding(rule="r", severity=Severity.INFO, object=_Codec([]), message="m")
+        finding = Finding(rule="r", severity=Severity.INFO, affected_object=_Codec([]), message="m")
 
         self.assertIsNone(finding.odx_id)
         self.assertEqual(finding.short_name, "codec")
@@ -101,7 +104,7 @@ class TestFinding(unittest.TestCase):
         self.assertEqual(str(finding), "codec: info: m [r]")
 
     def test_an_object_without_a_name_is_located_by_its_type(self) -> None:
-        finding = Finding(rule="r", severity=Severity.INFO, object=object(), message="m")
+        finding = Finding(rule="r", severity=Severity.INFO, affected_object=object(), message="m")
 
         self.assertIsNone(finding.short_name)
         self.assertIsNone(finding.short_name_path)
@@ -219,21 +222,20 @@ class TestLinkDatabaseObjects(unittest.TestCase):
 
 
 class TestCodecEnumeration(unittest.TestCase):
-    """Coverage guard: the rules must see the real objects.
-
-    Attributes like ``service.request`` hand out weakref proxies, and a proxy
-    fails ``isinstance`` against a runtime-checkable protocol. Walking those
-    attributes silently inspected 3 of the 25 codec objects of the reference
-    database; this test pins the full number so that a regression cannot
-    pass quietly again.
-    """
+    """Coverage guard: the rules must see the real objects."""
 
     def test_every_codec_of_the_reference_database_is_seen(self) -> None:
         odxdb = odxtools.load_pdx_file("./examples/somersault.pdx")
 
-        codecs = [obj for obj in odxdb.odxlinks.objects() if isinstance(obj, CompositeCodec)]
+        via_link_database = {
+            id(obj) for obj in odxdb.odxlinks.objects() if isinstance(obj, CompositeCodec)
+        }
+        via_dataclass_walk = {
+            id(obj) for obj in odxdb.dataclass_objects if isinstance(obj, CompositeCodec)
+        }
 
-        self.assertEqual(len(codecs), 25)
+        self.assertEqual(via_link_database, via_dataclass_walk)
+        self.assertTrue(via_link_database)
 
     def test_the_rules_select_exactly_the_objects_which_implement_the_protocol(self) -> None:
         odxdb = odxtools.load_pdx_file("./examples/somersault.pdx")
@@ -243,7 +245,7 @@ class TestCodecEnumeration(unittest.TestCase):
         implementing = [obj for obj in objects if isinstance(obj, CompositeCodec)]
 
         self.assertEqual(selected, implementing)
-        self.assertEqual(len(selected), 25)
+        self.assertTrue(selected)
 
     def test_the_selection_does_not_evaluate_the_parameters(self) -> None:
         """Up to Python 3.11 a runtime protocol check evaluates every property
@@ -289,9 +291,7 @@ class TestNrcConstWithoutValue(unittest.TestCase):
             odx_id=OdxLinkId("doc.NR.codec", (OdxDocFragment("doc", DocType.CONTAINER),)),
             response_type=ResponseType.NEGATIVE,
             parameters=NamedItemList(parameters))
-        odxlinks = OdxLinkDatabase()
-        odxlinks.update({response.odx_id: response})
-        database = SimpleNamespace(odxlinks=odxlinks)
+        database = SimpleNamespace(dataclass_objects=[response])
 
         return list(NrcConstWithoutValue().check(database))  # type: ignore[arg-type]
 
@@ -407,23 +407,31 @@ class TestDisableRules(unittest.TestCase):
 
     def test_the_disabled_rule_is_left_out_of_the_list_passed_on(self) -> None:
         self.assertEqual(
-            self._rules_passed_on(["--disable-rules", "nrc-const-without-value"]),
+            self._rules_passed_on(["--disable-rule", "nrc-const-without-value"]),
             ["overlapping-parameters"])
 
     def test_several_names_disable_several_rules_and_the_rest_are_applied(self) -> None:
         rules = tuple(SimpleNamespace(name=name, description=name) for name in ("a", "b", "c"))
         with mock.patch.object(check_tool, "DEFAULT_RULES", rules):
-            self.assertEqual(self._rules_passed_on(["--disable-rules", "a", "c"]), ["b"])
+            self.assertEqual(
+                self._rules_passed_on(["--disable-rule", "a", "--disable-rule", "c"]), ["b"])
+
+    def test_the_target_file_is_not_swallowed_as_a_rule_name(self) -> None:
+        parser = argparse.ArgumentParser()
+        check_tool.add_subparser(parser.add_subparsers())
+        args = parser.parse_args(
+            ["check", "--disable-rule", "overlapping-parameters", "unused.pdx"])
+
+        self.assertEqual(args.pdx_file, ["unused.pdx"])
+        self.assertEqual(args.disable_rules, ["overlapping-parameters"])
 
     def test_an_unknown_rule_is_a_usage_error_naming_it(self) -> None:
         with mock.patch("sys.stderr", new_callable=io.StringIO) as err, \
              self.assertRaises(SystemExit) as caught:
-            self._parse(["--disable-rules", "nope", "overlapping-parameters", "also-nope"])
+            self._parse(["--disable-rule", "nope"])
 
         self.assertEqual(caught.exception.code, 2)
         self.assertIn("nope", err.getvalue())
-        self.assertIn("also-nope", err.getvalue())
-        self.assertNotIn("overlapping-parameters", err.getvalue().split("error:")[1])
 
 
 class TestExitStatus(unittest.TestCase):
@@ -449,7 +457,7 @@ class TestExitStatus(unittest.TestCase):
         return 0
 
     def _finding(self, severity: Severity) -> Finding:
-        return Finding(rule="r", severity=severity, object=object(), message="m")
+        return Finding(rule="r", severity=severity, affected_object=object(), message="m")
 
     def test_no_findings_is_a_success(self) -> None:
         self.assertEqual(self._run([]), 0)

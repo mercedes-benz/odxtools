@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 from collections import OrderedDict
+from collections.abc import Iterator, Mapping
 from copy import copy
+from dataclasses import fields, is_dataclass
 from io import BytesIO
 from itertools import chain
 from os import PathLike
@@ -359,6 +361,44 @@ class Database:
     @property
     def function_dictionaries(self) -> NamedItemList[FunctionDictionary]:
         return self._function_dictionaries
+
+    @property
+    def dataclass_objects(self) -> Iterator[Any]:
+        """Iterate over every dataclass object in the database, each at most once.
+
+        Recursively walks all dataclass fields (and containers such as lists,
+        tuples, sets, and dicts) starting from the database's top-level ODX
+        containers.
+        """
+        seen: set[int] = set()
+
+        def _walk(obj: Any) -> Iterator[Any]:
+            if obj is None or id(obj) in seen:
+                return
+            if is_dataclass(obj):
+                seen.add(id(obj))
+                yield obj
+                for f in fields(obj):
+                    yield from _walk(getattr(obj, f.name, None))
+            elif isinstance(obj, Mapping):
+                for k, v in obj.items():
+                    yield from _walk(k)
+                    yield from _walk(v)
+            elif isinstance(obj, (list, tuple, set, frozenset)):
+                for item in obj:
+                    yield from _walk(item)
+
+        for root in chain(
+                self.comparam_subsets,
+                self.comparam_specs,
+                self.diag_layer_containers,
+                self.ecu_configs,
+                self.vehicle_info_specs,
+                self.flashs,
+                self.multiple_ecu_job_specs,
+                self.function_dictionaries,
+        ):
+            yield from _walk(root)
 
     def __getstate__(self) -> dict[str, Any]:
         """Returns a pickleable state of the database object

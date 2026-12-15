@@ -34,7 +34,7 @@ class NrcConstWithoutValue:
     spec = "ASAM MCD-2 D (ODX) 2.2, section 7.3.5.4, p. 79"
 
     def check(self, database: Database) -> Iterable[Finding]:
-        for codec in database.odxlinks.objects():
+        for codec in database.dataclass_objects:
             if not is_composite_codec(codec):
                 continue
             spans = [(param, _bit_span(param)) for param in codec.parameters if param is not None]
@@ -49,17 +49,17 @@ class NrcConstWithoutValue:
                     yield Finding(
                         rule=self.name,
                         severity=Severity.DEBUG,
-                        object=codec,
+                        affected_object=codec,
                         message=(f"NRC-CONST '{param.short_name}' has no statically known "
                                  f"position and length and was not checked"),
                     )
                     continue
                 start, end = span
-                if not any(v_start < end and start < v_end for _, (v_start, v_end) in values):
+                if not any(v_start <= start and end <= v_end for _, (v_start, v_end) in values):
                     yield Finding(
                         rule=self.name,
                         severity=Severity.WARNING,
-                        object=codec,
+                        affected_object=codec,
                         message=(f"NRC-CONST '{param.short_name}' (bits {start}..{end - 1}) "
                                  f"is not overlapped by any VALUE parameter, so no "
                                  f"specific value can be chosen when encoding this "
