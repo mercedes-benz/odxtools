@@ -171,7 +171,9 @@ class StandardLengthType(DiagCodedType):
             bit_length=self.bit_length,
             base_data_type=self.base_data_type,
             base_type_encoding=self.base_type_encoding,
-            is_highlow_byte_order=self.is_highlow_byte_order)
+            is_highlow_byte_order=self.is_highlow_byte_order,
+            # a bit mask turns the value into a raw bit pattern
+            check_signed_range=self.bit_mask is None)
 
     @override
     def decode_from_pdu(self, decode_state: DecodeState) -> AtomicOdxType:
