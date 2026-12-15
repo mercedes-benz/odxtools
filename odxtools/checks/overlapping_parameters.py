@@ -45,12 +45,15 @@ def _place(codec: CompositeCodec) -> tuple[list[tuple[tuple[int, int], Parameter
     return placed, skipped
 
 
-def _overlaps(placed: list[tuple[tuple[int, int],
-                                 Parameter]]) -> Iterator[tuple[Parameter, Parameter]]:
-    for i, ((a_start, a_end), a) in enumerate(placed):
-        for (b_start, b_end), b in placed[i + 1:]:
+def _overlaps(
+    placed: list[tuple[tuple[int, int], Parameter]]
+) -> Iterator[tuple[Parameter, tuple[int, int], Parameter, tuple[int, int]]]:
+    for i, (a_span, a) in enumerate(placed):
+        a_start, a_end = a_span
+        for b_span, b in placed[i + 1:]:
+            b_start, b_end = b_span
             if (a_start < b_end and b_start < a_end) or (b_start < a_end and a_start < b_end):
-                yield a, b
+                yield a, a_span, b, b_span
 
 
 class OverlappingParameters:
@@ -92,10 +95,7 @@ class OverlappingParameters:
                              f"statically known position and length and were not compared"),
                 )
 
-            for a, b in _overlaps(placed):
-                a_span = _bit_span(a)
-                b_span = _bit_span(b)
-                assert a_span is not None and b_span is not None
+            for a, a_span, b, b_span in _overlaps(placed):
                 yield Finding(
                     rule=self.name,
                     severity=Severity.INFO,

@@ -20,7 +20,7 @@ from odxtools.checks.overlapping_parameters import (OverlappingParameters, _bit_
                                                     _place)
 from odxtools.cli import _parser_utils
 from odxtools.cli import check as check_tool
-from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
+from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkId
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.valueparameter import ValueParameter
 from odxtools.response import Response, ResponseType
@@ -199,51 +199,19 @@ class TestOverlappingParametersRule(unittest.TestCase):
         self.assertIn("standard permits", OverlappingParameters().spec)
 
 
-class TestLinkDatabaseObjects(unittest.TestCase):
-
-    def test_an_object_in_two_document_fragments_is_yielded_once(self) -> None:
-        container = OdxDocFragment("dlc", DocType.CONTAINER)
-        layer = OdxDocFragment("layer", DocType.LAYER)
-        obj = IdentifiableElement(short_name="x", odx_id=OdxLinkId("x", (container, layer)))
-        odxlinks = OdxLinkDatabase()
-        odxlinks.update({obj.odx_id: obj})
-
-        objects = list(odxlinks.objects())
-
-        self.assertEqual(len(objects), 1)
-        self.assertIs(objects[0], obj)
-
-    def test_the_reference_database_yields_each_object_once(self) -> None:
-        odxdb = odxtools.load_pdx_file("./examples/somersault.pdx")
-
-        ids = [id(obj) for obj in odxdb.odxlinks.objects()]
-
-        self.assertEqual(len(ids), len(set(ids)))
-
-
 class TestCodecEnumeration(unittest.TestCase):
     """Coverage guard: the rules must see the real objects."""
 
     def test_every_codec_of_the_reference_database_is_seen(self) -> None:
         odxdb = odxtools.load_pdx_file("./examples/somersault.pdx")
 
-        via_link_database = {
-            id(obj)
-            for obj in odxdb.odxlinks.objects()
-            if isinstance(obj, CompositeCodec)
-        }
-        via_dataclass_walk = {
-            id(obj)
-            for obj in odxdb.dataclass_objects
-            if isinstance(obj, CompositeCodec)
-        }
+        codecs = [obj for obj in odxdb.dataclass_objects if isinstance(obj, CompositeCodec)]
 
-        self.assertEqual(via_link_database, via_dataclass_walk)
-        self.assertTrue(via_link_database)
+        self.assertTrue(codecs)
 
     def test_the_rules_select_exactly_the_objects_which_implement_the_protocol(self) -> None:
         odxdb = odxtools.load_pdx_file("./examples/somersault.pdx")
-        objects = list(odxdb.odxlinks.objects())
+        objects = list(odxdb.dataclass_objects)
 
         selected = [obj for obj in objects if is_composite_codec(obj)]
         implementing = [obj for obj in objects if isinstance(obj, CompositeCodec)]

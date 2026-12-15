@@ -29,21 +29,6 @@ class _ListAvailableRules(argparse.Action):
         parser.exit()
 
 
-class _DisableRule(argparse.Action):
-    """Collect one rule name per occurrence, rejecting the ones no rule has."""
-
-    def __call__(self,
-                 parser: argparse.ArgumentParser,
-                 namespace: argparse.Namespace,
-                 values: str | Sequence[Any] | None,
-                 option_string: str | None = None) -> None:
-        name = values
-        known = {rule.name for rule in DEFAULT_RULES}
-        if name not in known:
-            parser.error(f"{option_string}: unknown rule {name!r}; see --list-available-rules")
-        setattr(namespace, self.dest, [*getattr(namespace, self.dest, []), name])
-
-
 def add_subparser(subparsers: SubparsersList) -> None:
     parser = subparsers.add_parser(
         _odxtools_tool_name_,
@@ -79,7 +64,8 @@ def add_subparser(subparsers: SubparsersList) -> None:
 
     parser.add_argument(
         "--disable-rule",
-        action=_DisableRule,
+        action="append",
+        choices=[rule.name for rule in DEFAULT_RULES],
         default=[],
         dest="disable_rules",
         metavar="NAME",
