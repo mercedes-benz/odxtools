@@ -328,6 +328,48 @@ class TestStandardLengthType(unittest.TestCase):
         self.assertEqual(internal_value, bytes([0x34, 0x56]))
         self.assertEqual(state.cursor_byte_position, 3)
 
+    def test_encode_standard_length_type_signed_out_of_range(self) -> None:
+        for encoding, min_value, max_value in [
+            (Encoding.TWOC, -128, 127),
+            (Encoding.ONEC, -127, 127),
+            (Encoding.SM, -127, 127),
+        ]:
+            with self.subTest(encoding=encoding):
+                dct = StandardLengthType(
+                    base_data_type=DataType.A_INT32,
+                    base_type_encoding=encoding,
+                    bit_length=8,
+                )
+                for value in [min_value, max_value]:
+                    state = EncodeState()
+                    dct.encode_into_pdu(value, state)
+                    self.assertEqual(
+                        dct.decode_from_pdu(DecodeState(bytes(state.coded_message))), value)
+
+                # values which do not fit into the signed range must
+                # not silently be encoded as some other value
+                for value in [min_value - 1, max_value + 1]:
+                    self.assertRaises(EncodeError, dct.encode_into_pdu, value, EncodeState())
+
+    def test_encode_standard_length_type_signed_bit_mask(self) -> None:
+        # negative values are masked before they are encoded
+        for bit_mask, is_condensed, value, expected in [
+            (0xFF, False, -1, b"\xff"),
+            (0xFF, True, -2, b"\xfe"),
+            (0xF0, False, -1, b"\xf0"),
+        ]:
+            with self.subTest(bit_mask=bit_mask, is_condensed=is_condensed, value=value):
+                dct = StandardLengthType(
+                    base_data_type=DataType.A_INT32,
+                    base_type_encoding=Encoding.TWOC,
+                    bit_length=8,
+                    bit_mask=bit_mask,
+                    is_condensed_raw=is_condensed,
+                )
+                state = EncodeState()
+                dct.encode_into_pdu(value, state)
+                self.assertEqual(bytes(state.coded_message), expected)
+
 
 class TestParamLengthInfoType(unittest.TestCase):
 
