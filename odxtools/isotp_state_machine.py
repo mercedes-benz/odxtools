@@ -10,6 +10,7 @@ from io import TextIOBase
 from typing import TextIO
 
 import can
+from typing_extensions import override
 
 
 class IsoTp(IntEnum):
@@ -27,10 +28,10 @@ class IsoTp(IntEnum):
 
 class IsoTpStateMachine:
     can_normal_frame_re = re.compile(
-        "([a-zA-Z0-9_-]*) *([0-9A-Fa-f ]*) *\\[[0-9]+\\] *([ 0-9A-Fa-f]+)")
-    can_log_frame_re = re.compile("\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)#([0-9A-Fa-f]+)")
+        "([a-zA-Z0-9_-]*) *([0-9A-Fa-f ]*) *\\[[0-9]+\\] *([ 0-9A-Fa-f]*)")
+    can_log_frame_re = re.compile("\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)#([0-9A-Fa-f]*)$")
     can_fd_log_frame_re = re.compile(
-        "\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)##[0-9A-Fa-f]([0-9A-Fa-f]+)")
+        "\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)##[0-9A-Fa-f]([0-9A-Fa-f]*)$")
 
     def __init__(self, can_rx_ids: int | list[int]):
         if isinstance(can_rx_ids, int):
@@ -42,6 +43,11 @@ class IsoTpStateMachine:
         self._telegram_specified_len = [0] * len(can_rx_ids)
         self._telegram_data: list[bytearray | None] = [None] * len(can_rx_ids)
         self._telegram_last_rx_fragment_idx = [0] * len(can_rx_ids)
+
+    def _reset_telegram(self, telegram_idx: int) -> None:
+        self._telegram_specified_len[telegram_idx] = 0
+        self._telegram_data[telegram_idx] = None
+        self._telegram_last_rx_fragment_idx[telegram_idx] = 0
 
     def decode_rx_frame(self, rx_id: int, data: bytes | bytearray) -> Iterable[tuple[int, bytes]]:
         """Handle the ISO-TP state transitions caused by a CAN frame.
@@ -56,6 +62,10 @@ class IsoTpStateMachine:
             telegram_idx = self._can_rx_ids.index(rx_id)
         except ValueError:
             return  # unknown CAN ID
+
+        if len(data) == 0:
+            self.on_protocol_error(telegram_idx, "Empty CAN frame")
+            return
 
         # decode the isotp segment
         frame_type = data[0] >> 4
@@ -73,6 +83,13 @@ class IsoTpStateMachine:
                     self.on_protocol_error(telegram_idx,
                                            "Invalid ISO-TP single frame escape length")
                     return
+            elif telegram_len > len(data) - payload_offset:
+                self.on_protocol_error(telegram_idx, "Invalid ISO-TP single frame length")
+                return
+
+            # ISO 15765-2:2016 Table 19: a valid single frame terminates any
+            # segmented reception currently in progress on the same CAN ID.
+            self._reset_telegram(telegram_idx)
 
             payload = data[payload_offset:payload_offset + telegram_len]
             self.on_single_frame(telegram_idx, payload)
@@ -108,6 +125,11 @@ class IsoTpStateMachine:
             self.on_first_frame(telegram_idx, data)
 
         elif frame_type == IsoTp.FRAME_TYPE_CONSECUTIVE:
+            if len(data) < 2:
+                self.on_protocol_error(telegram_idx,
+                                       "ISO-TP consecutive frame has fewer than two bytes")
+                return
+
             rx_segment_idx = data[0] & 0x0F
 
             expected_segment_idx = (self._telegram_last_rx_fragment_idx[telegram_idx] + 1) % 16
@@ -119,26 +141,30 @@ class IsoTpStateMachine:
                                        "Consecutive frame received before first frame")
                 return
 
-            n = -1
-            if expected_segment_idx == rx_segment_idx:
-                self._telegram_last_rx_fragment_idx[telegram_idx] = rx_segment_idx
-                telegram_data += data[1:]
-
-                n = self._telegram_specified_len[telegram_idx]
-                if len(telegram_data) > n:
-                    # CAN frames can include padding, i.e. the length
-                    # of the telegram payload is not necessarily a
-                    # multiple of the segment payloads
-                    telegram_data = telegram_data[:n]
-
-            self.on_consecutive_frame(telegram_idx, rx_segment_idx, data[1:])
-
             if expected_segment_idx != rx_segment_idx:
+                # ISO 15765-2:2016 section 9.6.4.2: abort segmented reception
+                # when a consecutive frame carries an unexpected sequence number.
+                self._reset_telegram(telegram_idx)
                 self.on_sequence_error(telegram_idx, expected_segment_idx, rx_segment_idx)
                 self.on_protocol_error(
                     telegram_idx,
                     f"Expected sequence index {expected_segment_idx}, got {rx_segment_idx}")
-            elif len(telegram_data) == n:
+                return
+
+            self._telegram_last_rx_fragment_idx[telegram_idx] = rx_segment_idx
+            telegram_data += data[1:]
+
+            n = self._telegram_specified_len[telegram_idx]
+            if len(telegram_data) > n:
+                # CAN frames can include padding, i.e. the length
+                # of the telegram payload is not necessarily a
+                # multiple of the segment payloads
+                telegram_data = telegram_data[:n]
+
+            self.on_consecutive_frame(telegram_idx, rx_segment_idx, data[1:])
+
+            if len(telegram_data) == n:
+                self._reset_telegram(telegram_idx)
                 self.on_telegram_complete(telegram_idx, telegram_data)
                 yield (rx_id, bytes(telegram_data))
 
@@ -186,7 +212,7 @@ class IsoTpStateMachine:
                     frame_id = int(m.group(2), 16)
 
                     frame_data_formatted = m.group(3).strip()
-                    frame_data = bytearray([int(x, 16) for x in frame_data_formatted.split(" ")])
+                    frame_data = bytearray([int(x, 16) for x in frame_data_formatted.split()])
 
                     for tmp in self.decode_rx_frame(frame_id, frame_data):
                         yield tmp
@@ -295,6 +321,12 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
         self._block_size: list[int | None] = [None] * len(self._can_rx_ids)
         self._frames_received: list[int | None] = [None] * len(self._can_rx_ids)
 
+    @override
+    def _reset_telegram(self, telegram_idx: int) -> None:
+        super()._reset_telegram(telegram_idx)
+        self._block_size[telegram_idx] = None
+        self._frames_received[telegram_idx] = None
+
     def can_tx_id(self, telegram_idx: int) -> int:
         """Given a Telegram index, returns the CAN ID for sending data.
 
@@ -306,6 +338,7 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
 
     def on_single_frame(self, telegram_idx: int, frame_payload: bytes | bytearray) -> None:
         # single frames are not acknowledged by flow control
+        self._block_size[telegram_idx] = None
         self._frames_received[telegram_idx] = None
 
         super().on_single_frame(telegram_idx, frame_payload)

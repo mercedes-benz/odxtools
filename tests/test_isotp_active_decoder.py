@@ -42,3 +42,62 @@ def test_single_frame_needs_no_flow_control() -> None:
     decoder = IsoTpActiveDecoder(bus, [0x123], [0x456])
     assert list(decoder.decode_rx_frame(0x123, b"\x03abc")) == [(0x123, b"abc")]
     bus.send.assert_not_called()
+
+
+def test_sequence_error_at_block_boundary_does_not_send_flow_control() -> None:
+    payload = bytes(i % 256 for i in range(6 + 7 * 260))
+    bus = Mock(spec=can.BusABC)
+    decoder = IsoTpActiveDecoder(bus, [0x123], [0x456])
+    first = (0x1000 | len(payload)).to_bytes(2, "big") + payload[:6]
+    assert list(decoder.decode_rx_frame(0x123, first)) == []
+    assert bus.send.call_count == 1
+
+    # Receive 254 valid consecutive frames, right before the 255-frame block boundary.
+    for index in range(1, 255):
+        offset = 6 + (index - 1) * 7
+        frame = bytes([0x20 | (index % 16)]) + payload[offset:offset + 7]
+        assert list(decoder.decode_rx_frame(0x123, frame)) == []
+    assert bus.send.call_count == 1
+
+    # Frame 255 arrives with the wrong sequence number: abort without sending Continue To Send.
+    wrong_sn = (255 + 1) % 16
+    assert list(decoder.decode_rx_frame(0x123, bytes([0x20 | wrong_sn]) + b"1234567")) == []
+    assert bus.send.call_count == 1
+    assert decoder.telegram_data(0) is None
+
+
+def test_completed_or_interrupted_transfer_resets_active_flow_control_state() -> None:
+    bus = Mock(spec=can.BusABC)
+    decoder = IsoTpActiveDecoder(bus, [0x123], [0x456])
+
+    # Complete a short transfer and verify a trailing CF is rejected cleanly.
+    assert list(decoder.decode_rx_frame(0x123, b"\x10\x08abcdef")) == []
+    assert bus.send.call_count == 1
+    assert list(decoder.decode_rx_frame(0x123,
+                                        b"\x21gh\xaa\xaa\xaa\xaa\xaa")) == [(0x123, b"abcdefgh")]
+    assert list(decoder.decode_rx_frame(0x123, b"\x22ijklmnop")) == []
+    assert bus.send.call_count == 1
+
+    # Start another segmented transfer, interrupt it with a single frame, then verify
+    # a subsequent 256-CF transfer still sends Continue To Send at frame 255.
+    assert list(decoder.decode_rx_frame(0x123, b"\x10\x14abcdef")) == []
+    assert bus.send.call_count == 2
+    assert list(decoder.decode_rx_frame(0x123, b"\x21ghijklm")) == []
+    assert list(decoder.decode_rx_frame(0x123, b"\x02ok")) == [(0x123, b"ok")]
+    assert decoder.telegram_data(0) is None
+    assert bus.send.call_count == 2
+
+    payload = bytes(i % 256 for i in range(6 + 7 * 256))
+    first = (0x1000 | len(payload)).to_bytes(2, "big") + payload[:6]
+    assert list(decoder.decode_rx_frame(0x123, first)) == []
+    assert bus.send.call_count == 3
+    flow_control_at: list[int] = []
+    result: list[tuple[int, bytes]] = []
+    for index, offset in enumerate(range(6, len(payload), 7), start=1):
+        frame = bytes([0x20 | (index % 16)]) + payload[offset:offset + 7]
+        before = bus.send.call_count
+        result.extend(decoder.decode_rx_frame(0x123, frame.ljust(8, b"\xaa")))
+        if bus.send.call_count != before:
+            flow_control_at.append(index)
+    assert flow_control_at == [255]
+    assert result == [(0x123, payload)]
