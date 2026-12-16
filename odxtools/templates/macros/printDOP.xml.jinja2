@@ -27,6 +27,8 @@
  {%- set num_nibbles = (dct.bit_mask.bit_length() + 7) // 8 * 2 %}
  <BIT-MASK>{{ ("%%0%dX" | format(num_nibbles | int)) | format(dct.bit_mask | int) }}</BIT-MASK>
  {%- endif %}
+ {%- elif dct.dct_type == "PARAM-LENGTH-INFO-TYPE" %}
+ <LENGTH-KEY-REF {{make_ref_attribs(dct.length_key_ref)}} />
  {%- else %}
  {%- if dct.max_length is not none %}
  <MAX-LENGTH>{{dct.max_length}}</MAX-LENGTH>
