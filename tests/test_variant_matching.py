@@ -60,8 +60,9 @@ def bv_ident_service(monkeypatch: pytest.MonkeyPatch, dummy_response: Response) 
         pos_response_refs=[OdxLinkRef.from_id(dummy_response.odx_id)],
     )
 
-    def encode_request() -> bytes:
-        return b"\xff\xee\xdd"
+    # like the real DiagService.encode_request(), return a bytearray
+    def encode_request() -> bytearray:
+        return bytearray(b"\xff\xee\xdd")
 
     monkeypatch.setattr(diagService, "encode_request", encode_request)
     return diagService
@@ -82,8 +83,8 @@ def ev_ident_service(monkeypatch: pytest.MonkeyPatch, dummy_response: Response) 
         pos_response_refs=[OdxLinkRef.from_id(dummy_response.odx_id)],
     )
 
-    def encode_request() -> bytes:
-        return b"\x22\x10\x00"
+    def encode_request() -> bytearray:
+        return bytearray(b"\x22\x10\x00")
 
     monkeypatch.setattr(diagService, "encode_request", encode_request)
     return diagService
@@ -104,8 +105,8 @@ def ev_supplier_service(monkeypatch: pytest.MonkeyPatch, dummy_response: Respons
         pos_response_refs=[OdxLinkRef.from_id(dummy_response.odx_id)],
     )
 
-    def encode_request() -> bytes:
-        return b"\x22\x20\x00"
+    def encode_request() -> bytearray:
+        return bytearray(b"\x22\x20\x00")
 
     monkeypatch.setattr(diagService, "encode_request", encode_request)
     return diagService
@@ -126,8 +127,8 @@ def bv_supplier_service(monkeypatch: pytest.MonkeyPatch, dummy_response: Respons
         pos_response_refs=[OdxLinkRef.from_id(dummy_response.odx_id)],
     )
 
-    def encode_request() -> bytes:
-        return b"\xcc\xbb\xaa"
+    def encode_request() -> bytearray:
+        return bytearray(b"\xcc\xbb\xaa")
 
     monkeypatch.setattr(diagService, "encode_request", encode_request)
     return diagService
@@ -148,8 +149,8 @@ def bv2_supplier_service(monkeypatch: pytest.MonkeyPatch, dummy_response: Respon
         pos_response_refs=[OdxLinkRef.from_id(dummy_response.odx_id)],
     )
 
-    def encode_request() -> bytes:
-        return b"\xcc\xbb\xab"
+    def encode_request() -> bytearray:
+        return bytearray(b"\xcc\xbb\xab")
 
     monkeypatch.setattr(diagService, "encode_request", encode_request)
     return diagService
