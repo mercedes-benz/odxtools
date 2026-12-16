@@ -30,9 +30,12 @@
  {%- for table_row in table.table_rows_raw %}
  {%- if hasattr(table_row, "key") %}
  <TABLE-ROW {{-peid.printElementIdAttribs(table_row)}}
-            {{-make_xml_attrib("SEMANTIC", table_row.semantic)}}>
+            {{-make_bool_xml_attrib("IS-EXECUTABLE", table_row.is_executable_raw)}}
+            {{-make_xml_attrib("SEMANTIC", table_row.semantic)}}
+            {{-make_bool_xml_attrib("IS-MANDATORY", table_row.is_mandatory_raw)}}
+            {{-make_bool_xml_attrib("IS-FINAL", table_row.is_final_raw)}}>
   {{-peid.printElementIdSubtags(table_row)}}
-  <KEY>{{table_row.key|e}}</KEY>
+  <KEY>{{table_row.key_raw|e}}</KEY>
   {%- if table_row.dop_ref is not none %}
   <DATA-OBJECT-PROP-REF {{make_ref_attribs(table_row.dop_ref)}} />
   {%- endif %}
@@ -82,7 +85,7 @@
  <TABLE-DIAG-COMM-CONNECTORS>
  {%- for tdcc in table.table_diag_comm_connectors %}
   <TABLE-DIAG-COMM-CONNECTOR>
-   <SEMANTIC>{{tdcc.semantic}}</SEMANTIC>
+   <SEMANTIC>{{tdcc.semantic|e}}</SEMANTIC>
    {%- if tdcc.diag_comm_ref %}
    <DIAG-COMM-REF {{make_ref_attribs(tdcc.diag_comm_ref)}} />
    {%- elif tdcc.diag_comm_snref %}

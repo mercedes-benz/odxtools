@@ -8,16 +8,22 @@ from unittest.mock import patch
 from packaging.version import Version
 
 from odxtools.admindata import AdminData
+from odxtools.compumethods.compucategory import CompuCategory
+from odxtools.compumethods.identicalcompumethod import IdenticalCompuMethod
 from odxtools.database import Database
+from odxtools.dataobjectproperty import DataObjectProperty
 from odxtools.description import Description
 from odxtools.encodestate import EncodeState
 from odxtools.exceptions import DecodeError, EncodeError, OdxError, odxrequire
 from odxtools.loadfile import load_pdx_file
-from odxtools.odxlink import OdxLinkRef
+from odxtools.odxlink import OdxLinkId, OdxLinkRef
+from odxtools.odxtypes import DataType
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.tablekeyparameter import TableKeyParameter
 from odxtools.parameters.valueparameter import ValueParameter
+from odxtools.physicaltype import PhysicalType
 from odxtools.preconditionstateref import PreConditionStateRef
+from odxtools.standardlengthtype import StandardLengthType
 from odxtools.tablediagcommconnector import TableDiagCommConnector
 from odxtools.tablerow import TableRow
 from odxtools.utils import retarget_snrefs
@@ -491,23 +497,7 @@ class TestNavigation(unittest.TestCase):
 
 class TestWritePdx(unittest.TestCase):
 
-    def test_write_table(self) -> None:
-        # use a private copy of the database because it gets modified
-        db = load_pdx_file("./examples/somersault.pdx")
-        base_variant = db.diag_layers.somersault_base_variant
-        table = odxrequire(base_variant.diag_data_dictionary_spec).tables.last_flip_details
-        table.key_label = "key"
-        table.struct_label = "response"
-        table.admin_data = AdminData(language="en-US")
-        table.table_diag_comm_connectors.append(
-            TableDiagCommConnector(semantic="READ", diag_comm_snref="report_status"))
-        table_row = table.table_rows_raw[1]
-        assert isinstance(table_row, TableRow)
-        pcs_ref = base_variant.services.session_start.pre_condition_state_refs[0]
-        table_row.pre_condition_state_refs.append(
-            PreConditionStateRef(ref_id=pcs_ref.ref_id, ref_docs=pcs_ref.ref_docs))
-        db.refresh()
-
+    def _write_and_load(self, db: Database) -> Database:
         with TemporaryDirectory() as tmp_dir:
             pdx_path = Path(tmp_dir) / "somersault.pdx"
             write_pdx_file(str(pdx_path), db)
@@ -518,17 +508,82 @@ class TestWritePdx(unittest.TestCase):
         db2 = Database()
         db2.add_pdx_file(pdx_data)
         db2.refresh()
+        return db2
+
+    def test_write_table(self) -> None:
+        # use a private copy of the database because it gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        base_variant = db.diag_layers.somersault_base_variant
+        table = odxrequire(base_variant.diag_data_dictionary_spec).tables.last_flip_details
+        table.key_label = "key"
+        table.struct_label = "response"
+        table.admin_data = AdminData(language="en-US")
+        session_start = base_variant.services.session_start
+        table.table_diag_comm_connectors.append(
+            TableDiagCommConnector(semantic="READ", diag_comm_snref="report_status"))
+        table.table_diag_comm_connectors.append(
+            TableDiagCommConnector(
+                semantic="START & STOP", diag_comm_ref=OdxLinkRef.from_id(session_start.odx_id)))
+        db.refresh()
+
+        db2 = self._write_and_load(db)
 
         table2 = odxrequire(db2.diag_layers.somersault_base_variant.diag_data_dictionary_spec
                            ).tables.last_flip_details
         self.assertEqual(table2.key_label, "key")
         self.assertEqual(table2.struct_label, "response")
         self.assertEqual(odxrequire(table2.admin_data).language, "en-US")
-        self.assertEqual(len(table2.table_diag_comm_connectors), 1)
-        self.assertEqual(table2.table_diag_comm_connectors[0].semantic, "READ")
-        self.assertEqual(table2.table_diag_comm_connectors[0].diag_comm_snref, "report_status")
+        tdccs = table2.table_diag_comm_connectors
+        self.assertEqual([x.semantic for x in tdccs], ["READ", "START & STOP"])
+        self.assertEqual(tdccs[0].diag_comm_snref, "report_status")
+        self.assertEqual(tdccs[0].diag_comm.short_name, "report_status")
+        self.assertEqual(odxrequire(tdccs[1].diag_comm_ref).ref_id, session_start.odx_id.local_id)
+        self.assertEqual(tdccs[1].diag_comm.short_name, "session_start")
+
+    def test_write_table_row(self) -> None:
+        # use a private copy of the database because it gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        base_variant = db.diag_layers.somersault_base_variant
+        ddds = odxrequire(base_variant.diag_layer_raw.diag_data_dictionary_spec)
+        table = ddds.tables.last_flip_details
+
+        # use a bytefield DOP for the keys: the decoded keys are then
+        # bytearrays, so writing them instead of the raw key strings
+        # produces files that cannot be read back
+        key_dop = DataObjectProperty(
+            odx_id=OdxLinkId("somersault.DOP.bytefield_key", table.odx_id.doc_fragments),
+            short_name="bytefield_key",
+            diag_coded_type=StandardLengthType(base_data_type=DataType.A_BYTEFIELD, bit_length=16),
+            physical_type=PhysicalType(base_data_type=DataType.A_BYTEFIELD),
+            compu_method=IdenticalCompuMethod(
+                category=CompuCategory.IDENTICAL,
+                internal_type=DataType.A_BYTEFIELD,
+                physical_type=DataType.A_BYTEFIELD))
+        ddds.data_object_props.append(key_dop)
+        table.key_dop_ref = OdxLinkRef.from_id(key_dop.odx_id)
+
+        table_row = table.table_rows_raw[1]
+        assert isinstance(table_row, TableRow)
+        table_row.key_raw = "0a1b"
+        table_row.is_executable_raw = False
+        table_row.is_mandatory_raw = True
+        table_row.is_final_raw = True
+        pcs_ref = base_variant.services.session_start.pre_condition_state_refs[0]
+        table_row.pre_condition_state_refs.append(
+            PreConditionStateRef(ref_id=pcs_ref.ref_id, ref_docs=pcs_ref.ref_docs))
+        db.refresh()
+
+        db2 = self._write_and_load(db)
+
+        table2 = odxrequire(db2.diag_layers.somersault_base_variant.diag_data_dictionary_spec
+                           ).tables.last_flip_details
         table_row2 = table2.table_rows_raw[1]
         assert isinstance(table_row2, TableRow)
+        self.assertEqual(table_row2.key_raw, "0a1b")
+        self.assertEqual(table_row2.key, bytearray([0x0a, 0x1b]))
+        self.assertFalse(table_row2.is_executable)
+        self.assertTrue(table_row2.is_mandatory)
+        self.assertTrue(table_row2.is_final)
         self.assertEqual(len(table_row2.pre_condition_state_refs), 1)
         self.assertEqual(table_row2.pre_condition_state_refs[0].ref_id, pcs_ref.ref_id)
 
