@@ -35,7 +35,7 @@ class StandardLengthType(DiagCodedType):
 
         bit_length = int(odxrequire(et_element.findtext("BIT-LENGTH")))
         bit_mask = read_hex_binary(et_element.find("BIT-MASK"))
-        is_condensed_raw = odxstr_to_bool(et_element.get("IS-CONDENSED"))
+        is_condensed_raw = odxstr_to_bool(et_element.get("CONDENSED"))
 
         return StandardLengthType(
             bit_length=bit_length, bit_mask=bit_mask, is_condensed_raw=is_condensed_raw, **kwargs)
