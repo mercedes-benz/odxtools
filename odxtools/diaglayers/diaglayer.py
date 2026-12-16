@@ -316,7 +316,7 @@ class DiagLayer:
             request_prefix = b''
             if s.request is not None:
                 request_prefix = bytes(s.request.coded_const_prefix())
-            prefixes = [request_prefix]
+            prefixes: list[bytes | bytearray] = [request_prefix]
             gnrs = getattr(self, "global_negative_responses", [])
             prefixes += [
                 x.coded_const_prefix(request_prefix=request_prefix)
