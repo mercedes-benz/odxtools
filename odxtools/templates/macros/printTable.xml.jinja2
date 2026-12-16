@@ -15,6 +15,15 @@
 <TABLE {{-peid.printElementIdAttribs(table)}}
        {{-make_xml_attrib("SEMANTIC", table.semantic)}}>
  {{ peid.printElementIdSubtags(table)|indent(1) }}
+{%- if table.key_label is not none %}
+ <KEY-LABEL>{{table.key_label|e}}</KEY-LABEL>
+{%- endif %}
+{%- if table.struct_label is not none %}
+ <STRUCT-LABEL>{{table.struct_label|e}}</STRUCT-LABEL>
+{%- endif %}
+{%- if table.admin_data is not none %}
+ {{ pad.printAdminData(table.admin_data)|indent(1) }}
+{%- endif %}
 {%- if table.key_dop_ref %}
  <KEY-DOP-REF {{make_ref_attribs(table.key_dop_ref)}} />
 {%- endif %}
@@ -57,7 +66,7 @@
   {%- if table_row.pre_condition_state_refs %}
   <PRE-CONDITION-STATE-REFS>
     {%- for pcs_ref in table_row.pre_condition_state_refs %}
-    {{ ppcsr.printPreConditionStateRef(ps_ref)|indent(4) }}
+    {{ ppcsr.printPreConditionStateRef(pcs_ref)|indent(4) }}
     {%- endfor %}
   </PRE-CONDITION-STATE-REFS>
   {%- endif %}
@@ -69,9 +78,9 @@
  <TABLE-ROW-REF {{make_ref_attribs(table_row)}} />
  {%- endif %}
 {%- endfor %}
- {%- if table_diag_comm_connectors %}
+ {%- if table.table_diag_comm_connectors %}
  <TABLE-DIAG-COMM-CONNECTORS>
- {%- for tdcc in table_diag_comm_connectors %}
+ {%- for tdcc in table.table_diag_comm_connectors %}
   <TABLE-DIAG-COMM-CONNECTOR>
    <SEMANTIC>{{tdcc.semantic}}</SEMANTIC>
    {%- if tdcc.diag_comm_ref %}

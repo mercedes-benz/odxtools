@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: MIT
 import unittest
-from io import StringIO
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from packaging.version import Version
 
+from odxtools.admindata import AdminData
+from odxtools.database import Database
 from odxtools.description import Description
 from odxtools.encodestate import EncodeState
 from odxtools.exceptions import DecodeError, EncodeError, OdxError, odxrequire
@@ -13,7 +17,11 @@ from odxtools.odxlink import OdxLinkRef
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.tablekeyparameter import TableKeyParameter
 from odxtools.parameters.valueparameter import ValueParameter
+from odxtools.preconditionstateref import PreConditionStateRef
+from odxtools.tablediagcommconnector import TableDiagCommConnector
+from odxtools.tablerow import TableRow
 from odxtools.utils import retarget_snrefs
+from odxtools.writepdxfile import write_pdx_file
 
 odxdb = load_pdx_file("./examples/somersault.pdx")
 
@@ -479,6 +487,50 @@ class TestNavigation(unittest.TestCase):
         # reserved for swots...)
         with self.assertRaises(AttributeError):
             odxdb.ecus.somersault_lazy.services.do_backward_flips  # noqa: B018
+
+
+class TestWritePdx(unittest.TestCase):
+
+    def test_write_table(self) -> None:
+        # use a private copy of the database because it gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        base_variant = db.diag_layers.somersault_base_variant
+        table = odxrequire(base_variant.diag_data_dictionary_spec).tables.last_flip_details
+        table.key_label = "key"
+        table.struct_label = "response"
+        table.admin_data = AdminData(language="en-US")
+        table.table_diag_comm_connectors.append(
+            TableDiagCommConnector(semantic="READ", diag_comm_snref="report_status"))
+        table_row = table.table_rows_raw[1]
+        assert isinstance(table_row, TableRow)
+        pcs_ref = base_variant.services.session_start.pre_condition_state_refs[0]
+        table_row.pre_condition_state_refs.append(
+            PreConditionStateRef(ref_id=pcs_ref.ref_id, ref_docs=pcs_ref.ref_docs))
+        db.refresh()
+
+        with TemporaryDirectory() as tmp_dir:
+            pdx_path = Path(tmp_dir) / "somersault.pdx"
+            write_pdx_file(str(pdx_path), db)
+            pdx_data = BytesIO(pdx_path.read_bytes())
+
+        # load the written file from memory: a loaded database keeps
+        # the auxiliary files of its PDX archive open
+        db2 = Database()
+        db2.add_pdx_file(pdx_data)
+        db2.refresh()
+
+        table2 = odxrequire(db2.diag_layers.somersault_base_variant.diag_data_dictionary_spec
+                           ).tables.last_flip_details
+        self.assertEqual(table2.key_label, "key")
+        self.assertEqual(table2.struct_label, "response")
+        self.assertEqual(odxrequire(table2.admin_data).language, "en-US")
+        self.assertEqual(len(table2.table_diag_comm_connectors), 1)
+        self.assertEqual(table2.table_diag_comm_connectors[0].semantic, "READ")
+        self.assertEqual(table2.table_diag_comm_connectors[0].diag_comm_snref, "report_status")
+        table_row2 = table2.table_rows_raw[1]
+        assert isinstance(table_row2, TableRow)
+        self.assertEqual(len(table_row2.pre_condition_state_refs), 1)
+        self.assertEqual(table_row2.pre_condition_state_refs[0].ref_id, pcs_ref.ref_id)
 
 
 if __name__ == "__main__":
