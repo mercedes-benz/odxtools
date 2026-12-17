@@ -1,0 +1,32 @@
+{#- -*- mode: sgml; tab-width: 1; indent-tabs-mode: nil -*-
+ #
+ # SPDX-License-Identifier: MIT
+-#}
+
+{%- import('macros/printDOP.xml.jinja2') as pdop %}
+
+{#- the XML attributes which all kinds of fields have in common #}
+{%- macro printFieldAttribs(field) -%}
+{{- pdop.printComplexDopAttribs(field) }}
+{{- make_bool_xml_attrib("IS-VISIBLE", field.is_visible_raw) }}
+{%- endmacro -%}
+
+{#- the sub-elements which all kinds of fields have in common #}
+{%- macro printFieldSubtags(field) -%}
+{{- pdop.printComplexDopSubtags(field) }}
+{{- printFieldItemRef(field) }}
+{%- endmacro -%}
+
+{#- the reference to the structure or the environment data
+ #  description which describes the items of a field #}
+{%- macro printFieldItemRef(field) -%}
+{%- if field.structure_ref is not none %}
+<BASIC-STRUCTURE-REF {{make_ref_attribs(field.structure_ref)}} />
+{%- elif field.structure_snref is not none %}
+<BASIC-STRUCTURE-SNREF SHORT-NAME="{{field.structure_snref}}" />
+{%- elif field.env_data_desc_ref is not none %}
+<ENV-DATA-DESC-REF {{make_ref_attribs(field.env_data_desc_ref)}} />
+{%- elif field.env_data_desc_snref is not none %}
+<ENV-DATA-DESC-SNREF SHORT-NAME="{{field.env_data_desc_snref}}" />
+{%- endif %}
+{%- endmacro -%}

@@ -3,12 +3,11 @@
  # SPDX-License-Identifier: MIT
 -#}
 
-{%- import('macros/printElementId.xml.jinja2') as peid %}
+{%- import('macros/printField.xml.jinja2') as pf %}
 
 {%- macro printStaticField(sf) -%}
-<STATIC-FIELD {{-peid.printElementIdAttribs(sf)}}>
- {{ peid.printElementIdSubtags(sf)|indent(1) }}
- <BASIC-STRUCTURE-REF {{make_ref_attribs(sf.structure_ref)}} />
+<STATIC-FIELD {{- pf.printFieldAttribs(sf) }}{#- #}>
+ {{- pf.printFieldSubtags(sf)|indent(1) }}
  <FIXED-NUMBER-OF-ITEMS>{{sf.fixed_number_of_items}}</FIXED-NUMBER-OF-ITEMS>
  <ITEM-BYTE-SIZE>{{sf.item_byte_size}}</ITEM-BYTE-SIZE>
 </STATIC-FIELD>

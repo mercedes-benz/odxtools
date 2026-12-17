@@ -3,12 +3,11 @@
  # SPDX-License-Identifier: MIT
 -#}
 
-{%- import('macros/printElementId.xml.jinja2') as peid %}
+{%- import('macros/printField.xml.jinja2') as pf %}
 
-{%- macro printStaticField(demf) -%}
-<DYNAMIC-ENDMARKER-FIELD {{-peid.printElementIdAttribs(demf)}}>
- {{ peid.printElementIdSubtags(demf)|indent(1) }}
- <BASIC-STRUCTURE-REF {{make_ref_attribs(demf.structure_ref)}} />
+{%- macro printDynamicEndmarkerField(demf) -%}
+<DYNAMIC-ENDMARKER-FIELD {{- pf.printFieldAttribs(demf) }}{#- #}>
+ {{- pf.printFieldSubtags(demf)|indent(1) }}
  <DYN-END-DOP-REF {{make_ref_attribs(demf.dyn_end_dop_ref)}}>
    <TERMINATION-VALUE>{{demf.dyn_end_dop_ref.termination_value_raw}}</TERMINATION-VALUE>
  </DYN-END-DOP-REF>
