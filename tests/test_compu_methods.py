@@ -424,6 +424,27 @@ class TestScaleLinearCompuMethod(unittest.TestCase):
         with self.assertRaises(EncodeError):
             compu_method.convert_physical_to_internal(5)
 
+    def test_scale_linear_compu_method_error_messages(self) -> None:
+        compu_method = ScaleLinearCompuMethod(
+            category=CompuCategory.SCALE_LINEAR,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    lower_limit=Limit(value_raw="0", value_type=DataType.A_INT32),
+                    upper_limit=Limit(value_raw="10", value_type=DataType.A_INT32),
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_INT32, numerators=[0, 1], denominators=[1]),
+                    domain_type=DataType.A_INT32,
+                    range_type=DataType.A_INT32)
+            ]),
+            internal_type=DataType.A_INT32,
+            physical_type=DataType.A_INT32)
+
+        # the error messages name the value that could not be converted
+        with self.assertRaisesRegex(EncodeError, "value 25 found"):
+            compu_method.convert_physical_to_internal(25)
+        with self.assertRaisesRegex(DecodeError, "value 25 found"):
+            compu_method.convert_internal_to_physical(25)
+
 
 class TestCompuCodeCompuMethod(unittest.TestCase):
 
@@ -825,6 +846,29 @@ class TestTexttableCompuMethod(unittest.TestCase):
         self.assertFalse(compu_method.is_valid_physical_value("bogus"))
         self.assertRaises(EncodeError, compu_method.convert_physical_to_internal, "bogus")
 
+    def test_decoding_scale_without_value(self) -> None:
+        # a COMPU-CONST without V or VT cannot be decoded; this is a
+        # decoding error, not an encoding one
+        scales = self._make_scales()
+        scales.append(
+            CompuScale(
+                lower_limit=Limit(value_raw="2", value_type=DataType.A_UINT32),
+                upper_limit=Limit(value_raw="2", value_type=DataType.A_UINT32),
+                compu_const=CompuConst(data_type=DataType.A_UNICODE2STRING),
+                domain_type=DataType.A_UINT32,
+                range_type=DataType.A_UNICODE2STRING))
+        compu_method = TexttableCompuMethod(
+            category=CompuCategory.TEXTTABLE,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=scales),
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_UNICODE2STRING,
+        )
+
+        self.assertEqual(compu_method.convert_internal_to_physical(1), "on")
+        with self.assertRaises(DecodeError) as ctx:
+            compu_method.convert_internal_to_physical(2)
+        self.assertNotIsInstance(ctx.exception, EncodeError)
+
 
 class TestTabIntpCompuMethod(unittest.TestCase):
 
@@ -899,6 +943,17 @@ class TestTabIntpCompuMethod(unittest.TestCase):
             </COMPU-INTERNAL-TO-PHYS>
         </COMPU-METHOD>
         """
+
+    def test_tabintp_conversion_error_types(self) -> None:
+        method = self.tab_intp_compumethod
+        # values of the wrong type are rejected with an error that
+        # matches the direction of the conversion
+        with self.assertRaises(DecodeError) as decode_ctx:
+            method.convert_internal_to_physical("abc")
+        self.assertNotIsInstance(decode_ctx.exception, EncodeError)
+        with self.assertRaises(EncodeError) as encode_ctx:
+            method.convert_physical_to_internal("abc")
+        self.assertNotIsInstance(encode_ctx.exception, DecodeError)
 
     def test_tabintp_convert_type_int_float(self) -> None:
         method = self.tab_intp_compumethod

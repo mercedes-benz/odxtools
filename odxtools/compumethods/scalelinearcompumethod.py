@@ -126,7 +126,7 @@ class ScaleLinearCompuMethod(CompuMethod):
             seg for seg in self._segments if seg.physical_applies(physical_value)
         ]
         if not applicable_segments:
-            odxraise(r"No applicable segment for value {physical_value} found", EncodeError)
+            odxraise(f"No applicable segment for value {physical_value!r} found", EncodeError)
             return cast(int, None)
 
         seg = applicable_segments[0]
@@ -138,7 +138,7 @@ class ScaleLinearCompuMethod(CompuMethod):
             seg for seg in self._segments if seg.internal_applies(internal_value)
         ]
         if not applicable_segments:
-            odxraise(r"No applicable segment for value {internal_value} found", DecodeError)
+            odxraise(f"No applicable segment for value {internal_value!r} found", DecodeError)
             return cast(int, None)
 
         seg = applicable_segments[0]
