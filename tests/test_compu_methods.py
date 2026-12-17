@@ -640,6 +640,27 @@ class TestRatFuncCompuMethod(unittest.TestCase):
         self.assertTrue(int_compu_method.is_valid_physical_value(12))
         self.assertFalse(int_compu_method.is_valid_physical_value(12.5))
 
+    def test_rat_func_compu_method_without_denominator(self) -> None:
+        # COMPU-DENOMINATOR is optional; without it the function is
+        # a polynomial
+        compu_method = RatFuncCompuMethod(
+            category=CompuCategory.RAT_FUNC,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_FLOAT64,
+                        # f(x) = 3*x^2 + 2*x + 1
+                        numerators=[1, 2, 3],
+                    ),
+                    domain_type=DataType.A_FLOAT64,
+                    range_type=DataType.A_FLOAT64),
+            ]),
+            internal_type=DataType.A_FLOAT64,
+            physical_type=DataType.A_FLOAT64)
+
+        self.assertEqual(compu_method.convert_internal_to_physical(2.0), 17.0)
+        self.assertEqual(compu_method.convert_internal_to_physical(0.5), 2.75)
+
 
 class TestScaleRatFuncCompuMethod(unittest.TestCase):
 
@@ -790,6 +811,31 @@ class TestScaleRatFuncCompuMethod(unittest.TestCase):
             compu_method.convert_internal_to_physical(3.99)
         with self.assertRaises(DecodeError):
             compu_method.convert_internal_to_physical(9.01)
+
+    def test_scale_rat_func_compu_method_without_denominator(self) -> None:
+        # COMPU-DENOMINATOR is optional; without it the function is
+        # a polynomial
+        compu_method = ScaleRatFuncCompuMethod(
+            category=CompuCategory.SCALE_RAT_FUNC,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    lower_limit=Limit(
+                        value_raw="0",
+                        value_type=DataType.A_FLOAT64,
+                        interval_type=IntervalType.CLOSED),
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_FLOAT64,
+                        # f(x) = 3*x^2 + 2*x + 1
+                        numerators=[1, 2, 3],
+                    ),
+                    domain_type=DataType.A_FLOAT64,
+                    range_type=DataType.A_FLOAT64),
+            ]),
+            internal_type=DataType.A_FLOAT64,
+            physical_type=DataType.A_FLOAT64)
+
+        self.assertEqual(compu_method.convert_internal_to_physical(2.0), 17.0)
+        self.assertEqual(compu_method.convert_internal_to_physical(0.5), 2.75)
 
 
 class TestTexttableCompuMethod(unittest.TestCase):
