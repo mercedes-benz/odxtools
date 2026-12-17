@@ -9,7 +9,7 @@
 
 {%- macro printParam(param) -%}
 {%- set semattrib = make_xml_attrib("SEMANTIC", param.semantic) -%}
-{%- if param.parameter_type == "TABLE-KEY"  %}
+{%- if param.parameter_type in ("TABLE-KEY", "LENGTH-KEY")  %}
 <PARAM {{ semattrib }}
        {{-peid.printElementIdAttribs(param)}}
        xsi:type="{{param.parameter_type}}">

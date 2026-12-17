@@ -27,11 +27,15 @@
  {%- set num_nibbles = (dct.bit_mask.bit_length() + 7) // 8 * 2 %}
  <BIT-MASK>{{ ("%%0%dX" | format(num_nibbles | int)) | format(dct.bit_mask | int) }}</BIT-MASK>
  {%- endif %}
- {%- else %}
+ {%- elif dct.dct_type == "PARAM-LENGTH-INFO-TYPE" %}
+ <LENGTH-KEY-REF {{make_ref_attribs(dct.length_key_ref)}} />
+ {%- elif dct.dct_type == "MIN-MAX-LENGTH-TYPE" %}
  {%- if dct.max_length is not none %}
  <MAX-LENGTH>{{dct.max_length}}</MAX-LENGTH>
  {%- endif %}
  <MIN-LENGTH>{{dct.min_length}}</MIN-LENGTH>
+ {%- else %}
+ {{- odxraise("Unsupported diag coded type " ~ dct.dct_type) }}
  {%- endif %}
 </DIAG-CODED-TYPE>
 {%- endmacro %}
