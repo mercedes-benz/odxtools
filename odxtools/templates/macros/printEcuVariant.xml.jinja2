@@ -6,6 +6,7 @@
 {%- import('macros/printHierarchyElement.xml.jinja2') as phe %}
 {%- import('macros/printComparamRef.xml.jinja2') as pcom %}
 {%- import('macros/printParentRef.xml.jinja2') as pparref %}
+{%- import('macros/printDiagVariable.xml.jinja2') as pdv %}
 {%- import('macros/printEcuVariantPattern.xml.jinja2') as pvpat %}
 {%- import('macros/printDynDefinedSpec.xml.jinja2') as pdynspec %}
 
@@ -14,11 +15,15 @@
   {{ phe.printHierarchyElementSubtags(ecu_variant) | indent(2) }}
   {%- set dlr = ecu_variant.diag_layer_raw %}
 
-  {%- if dlr.diag_variables %}
+  {%- if dlr.diag_variables_raw %}
   <DIAG-VARIABLES>
-    {%- for dv in dlr.diag_variables -%}
+    {%- for dv in dlr.diag_variables_raw %}
+    {%- if dv.ref_id is defined %}
+    <DIAG-VARIABLE-REF {{make_ref_attribs(dv)}} />
+    {%- else %}
     {{ pdv.printDiagVariable(dv)|indent(4) }}
-    {%- endfor -%}
+    {%- endif %}
+    {%- endfor %}
   </DIAG-VARIABLES>
   {%- endif %}
 

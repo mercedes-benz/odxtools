@@ -6,6 +6,7 @@
 {%- import('macros/printHierarchyElement.xml.jinja2') as phe %}
 {%- import('macros/printComparamRef.xml.jinja2') as pcom %}
 {%- import('macros/printParentRef.xml.jinja2') as pparref %}
+{%- import('macros/printDiagVariable.xml.jinja2') as pdv %}
 {%- import('macros/printBaseVariantPattern.xml.jinja2') as pbvp %}
 
 {%- macro printBaseVariant(base_variant) -%}
@@ -13,11 +14,15 @@
   {{ phe.printHierarchyElementSubtags(base_variant) | indent(2) }}
   {%- set dlr = base_variant.base_variant_raw %}
 
-  {%- if dlr.diag_variables %}
+  {%- if dlr.diag_variables_raw %}
   <DIAG-VARIABLES>
-    {%- for dv in dlr.diag_variables -%}
+    {%- for dv in dlr.diag_variables_raw %}
+    {%- if dv.ref_id is defined %}
+    <DIAG-VARIABLE-REF {{make_ref_attribs(dv)}} />
+    {%- else %}
     {{ pdv.printDiagVariable(dv)|indent(4) }}
-    {%- endfor -%}
+    {%- endif %}
+    {%- endfor %}
   </DIAG-VARIABLES>
   {%- endif %}
 
