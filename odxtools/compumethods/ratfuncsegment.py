@@ -51,8 +51,11 @@ class RatFuncSegment:
             numerator *= x
             numerator += float(numerator_coeff)
 
+        # COMPU-DENOMINATOR is optional. If it is absent, the
+        # denominator is 1, i.e., the function is a polynomial.
+        denominator_coeffs = self.denominator_coeffs or [1]
         denominator = 0.0
-        for denominator_coeff in reversed(self.denominator_coeffs):
+        for denominator_coeff in reversed(denominator_coeffs):
             denominator *= x
             denominator += float(denominator_coeff)
 
