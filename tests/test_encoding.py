@@ -28,7 +28,7 @@ from odxtools.encoding import Encoding
 from odxtools.endofpdufield import EndOfPduField
 from odxtools.environmentdata import EnvironmentData
 from odxtools.environmentdatadescription import EnvironmentDataDescription
-from odxtools.exceptions import EncodeError, OdxError, OdxWarning
+from odxtools.exceptions import DecodeError, EncodeError, OdxError, OdxWarning
 from odxtools.nameditemlist import NamedItemList
 from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId, OdxLinkRef
 from odxtools.odxtypes import DataType, ParameterValueDict
@@ -314,6 +314,41 @@ class TestEncodeRequest(unittest.TestCase):
             base_type_encoding=Encoding.SM,
             is_highlow_byte_order=True)
         self.assertEqual(decoded, -0x1234)
+
+    def test_decode_invalid_bcd_digits(self) -> None:
+        # nibbles above 9 are not decimal digits. Decoding them used to
+        # silently produce values like 20 for 0x1a (which encodes back
+        # to 0x20) or 165 for 0xff (which cannot be encoded using 8 bits)
+        for coded, bit_length, encoding in [
+            (bytes([0x1a]), 8, Encoding.BCD_P),
+            (bytes([0xff]), 8, Encoding.BCD_P),
+            (bytes([0x12, 0x3c]), 16, Encoding.BCD_P),
+            (bytes([0x01, 0x0a]), 16, Encoding.BCD_UP),
+            (bytes([0x0f, 0x02]), 16, Encoding.BCD_UP),
+        ]:
+            with self.subTest(coded=coded.hex(), encoding=encoding):
+                decode_state = DecodeState(coded)
+                with self.assertRaises(DecodeError):
+                    decode_state.extract_atomic_value(
+                        bit_length=bit_length,
+                        base_data_type=DataType.A_UINT32,
+                        base_type_encoding=encoding,
+                        is_highlow_byte_order=True)
+
+        # valid digits are still decoded
+        decode_state = DecodeState(bytes([0x99, 0x09]))
+        self.assertEqual(
+            decode_state.extract_atomic_value(
+                bit_length=8,
+                base_data_type=DataType.A_UINT32,
+                base_type_encoding=Encoding.BCD_P,
+                is_highlow_byte_order=True), 99)
+        self.assertEqual(
+            decode_state.extract_atomic_value(
+                bit_length=8,
+                base_data_type=DataType.A_UINT32,
+                base_type_encoding=Encoding.BCD_UP,
+                is_highlow_byte_order=True), 9)
 
     def test_float_encodings(self) -> None:
         # FLOAT32
