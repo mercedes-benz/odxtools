@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any
 from xml.etree import ElementTree
 
 from typing_extensions import override
@@ -103,14 +103,36 @@ class Multiplexer(ComplexDop):
         for mux_case in self.cases:
             mux_case._resolve_snrefs(context)
 
-    def _get_case_limits(self, case: MultiplexerCase) -> tuple[AtomicOdxType, AtomicOdxType]:
-        key_type = self.switch_key.dop.physical_type.base_data_type
-        lower_limit = key_type.make_from(case.lower_limit.value)
-        upper_limit = key_type.make_from(case.upper_limit.value)
-        if not isinstance(lower_limit, type(upper_limit)) and not isinstance(
-                upper_limit, type(lower_limit)):
-            odxraise("Upper and lower bounds of limits must be comparable")
-        return lower_limit, upper_limit
+    def _get_case_key(self, case: MultiplexerCase) -> AtomicOdxType:
+        """Return a value of the switch key which selects a given case
+
+        This takes the interval types of the case's limits into
+        account, i.e., for an open lower limit, the value of the limit
+        itself does not select the case.
+        """
+        candidates: list[AtomicOdxType] = []
+        lower_value = case.lower_limit.value
+        upper_value = case.upper_limit.value
+        if lower_value is not None:
+            candidates.append(lower_value)
+            if isinstance(lower_value, int):
+                candidates.append(lower_value + 1)
+        if upper_value is not None:
+            candidates.append(upper_value)
+            if isinstance(upper_value, int):
+                candidates.append(upper_value - 1)
+        if not candidates:
+            # both limits are infinite
+            candidates.append(0)
+
+        for candidate in candidates:
+            if case.applies(candidate):
+                return candidate
+
+        odxraise(
+            f"No value of the switch key selects case '{case.short_name}' "
+            f"of multiplexer '{self.short_name}'", EncodeError)
+        return candidates[0]
 
     @override
     def encode_into_pdu(self, physical_value: ParameterValue, encode_state: EncodeState) -> None:
@@ -146,14 +168,13 @@ class Multiplexer(ComplexDop):
             odxassert(len(applicable_cases) == 1)
             mux_case = applicable_cases[0]
             if isinstance(mux_case, MultiplexerCase):
-                key_value, _ = self._get_case_limits(mux_case)
+                key_value = self._get_case_key(mux_case)
             else:
                 key_value = 0
         elif isinstance(case_spec, int):
             applicable_cases = []
             for x in self.cases:
-                lower, upper = cast(tuple[int, int], self._get_case_limits(x))
-                if lower <= case_spec and case_spec <= upper:
+                if x.applies(case_spec):
                     applicable_cases.append(x)
 
             if len(applicable_cases) == 0:
@@ -167,7 +188,7 @@ class Multiplexer(ComplexDop):
                 key_value = case_spec
         elif isinstance(case_spec, MultiplexerCase):
             mux_case = case_spec
-            key_value, _ = self._get_case_limits(mux_case)
+            key_value = self._get_case_key(mux_case)
         elif case_spec is None:
             if self.default_case is None:
                 raise EncodeError(f"Multiplexer {self.short_name} does not define a default case")
@@ -216,8 +237,7 @@ class Multiplexer(ComplexDop):
 
         applicable_case: MultiplexerCase | MultiplexerDefaultCase | None = None
         for mux_case in self.cases:
-            lower, upper = self._get_case_limits(mux_case)
-            if lower <= key_value and key_value <= upper:  # type: ignore[operator]
+            if mux_case.applies(key_value):
                 applicable_case = mux_case
                 break
 
