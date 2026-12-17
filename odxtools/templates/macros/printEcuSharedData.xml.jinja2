@@ -4,17 +4,22 @@
 -#}
 
 {%- import('macros/printDiagLayer.xml.jinja2') as pdl %}
+{%- import('macros/printDiagVariable.xml.jinja2') as pdv %}
 
 {%- macro printEcuSharedData(ecu_shared_data) -%}
 <ECU-SHARED-DATA {{- pdl.printDiagLayerAttribs(ecu_shared_data) -}}>
   {{ pdl.printDiagLayerSubtags(ecu_shared_data) | indent(2) }}
   {%- set dlr = ecu_shared_data.ecu_shared_data_raw %}
 
-  {%- if dlr.diag_variables %}
+  {%- if dlr.diag_variables_raw %}
   <DIAG-VARIABLES>
-    {%- for dv in dlr.diag_variables -%}
+    {%- for dv in dlr.diag_variables_raw %}
+    {%- if dv.ref_id is defined %}
+    <DIAG-VARIABLE-REF {{make_ref_attribs(dv)}} />
+    {%- else %}
     {{ pdv.printDiagVariable(dv)|indent(4) }}
-    {%- endfor -%}
+    {%- endif %}
+    {%- endfor %}
   </DIAG-VARIABLES>
   {%- endif %}
 
