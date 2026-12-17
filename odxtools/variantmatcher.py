@@ -7,7 +7,7 @@ from .diaglayers.basevariant import BaseVariant
 from .diaglayers.ecuvariant import EcuVariant
 from .exceptions import DecodeError, odxraise
 from .matchingparameter import MatchingParameter
-from .odxtypes import BytesTypes
+from .odxtypes import ByteSequence
 from .response import Response
 
 
@@ -138,7 +138,7 @@ class VariantMatcher:
             # no pattern has matched for any ECU variant
             self._state = VariantMatcher.State.NO_MATCH
 
-    def evaluate(self, resp_bytes: BytesTypes) -> None:
+    def evaluate(self, resp_bytes: ByteSequence) -> None:
         """Update the matcher with the response to a request.
 
         Warning: Use this method EXACTLY once within the loop body of the request loop.

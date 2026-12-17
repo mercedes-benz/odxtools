@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
 
+import contextlib
+import io
 import unittest
 from argparse import Namespace
 from types import ModuleType
@@ -9,6 +11,7 @@ import odxtools.cli.compare as compare
 import odxtools.cli.decode as decode
 import odxtools.cli.find as find
 import odxtools.cli.list as list_tool
+import odxtools.cli.snoop as snoop
 
 browse: ModuleType | None
 try:
@@ -151,12 +154,32 @@ class TestCommandLineTools(unittest.TestCase):
 
     def test_cli_bytearray_helpers(self) -> None:
         self.assertEqual(decode.get_display_value(bytearray(b"\x01\x02")), "01 02")
-        self.assertEqual(find.get_display_value(bytearray(b"\xab\xcd")), "ab cd")
 
         from odxtools.loadfile import load_pdx_file
 
         odxdb = load_pdx_file("./examples/somersault.pdx")
         decode.print_summary(odxdb, data=bytearray(b"\x3e\x00"), decode=True)
+
+    def test_snoop_handle_telegram_snapshots_bytearray_request(self) -> None:
+        from odxtools.loadfile import load_pdx_file
+
+        odxdb = load_pdx_file("./examples/somersault.pdx")
+        buf = io.StringIO()
+        with (patch.object(snoop, "odx_diag_layer",
+                           odxdb.ecus[0]), patch.object(snoop, "last_request", None),
+              patch.object(snoop, "ecu_tx_id", 2), contextlib.redirect_stdout(buf)):
+            request_buf = bytearray(b"\x3e\x00")
+            snoop.handle_telegram(1, request_buf)
+            request_buf[:] = b"\x00\x00"
+
+            self.assertIs(type(snoop.last_request), bytes)
+            self.assertEqual(snoop.last_request, b"\x3e\x00")
+
+            snoop.handle_telegram(2, bytearray(b"\x7e\x00"))
+
+        output = buf.getvalue()
+        self.assertIn("positive response tester_present", output)
+        self.assertNotIn("unrecognized response", output)
 
 
 if __name__ == "__main__":

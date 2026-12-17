@@ -21,6 +21,7 @@ from ..message import Message
 from ..nameditemlist import NamedItemList, TNamed
 from ..odxdoccontext import OdxDocContext
 from ..odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
+from ..odxtypes import ByteSequence
 from ..parentref import ParentRef
 from ..request import Request
 from ..response import Response
@@ -316,7 +317,7 @@ class DiagLayer:
             request_prefix = b''
             if s.request is not None:
                 request_prefix = bytes(s.request.coded_const_prefix())
-            prefixes: list[bytes | bytearray] = [request_prefix]
+            prefixes: list[ByteSequence] = [request_prefix]
             gnrs = getattr(self, "global_negative_responses", [])
             prefixes += [
                 x.coded_const_prefix(request_prefix=request_prefix)
@@ -328,7 +329,7 @@ class DiagLayer:
         return prefix_tree
 
     @staticmethod
-    def _extend_prefix_tree(prefix_tree: PrefixTree, coded_prefix: bytes | bytearray,
+    def _extend_prefix_tree(prefix_tree: PrefixTree, coded_prefix: ByteSequence,
                             service: DiagService) -> None:
 
         # make sure that tree has an entry for the given prefix
@@ -346,7 +347,7 @@ class DiagLayer:
         else:
             cast(list[DiagService], sub_tree[-1]).append(service)
 
-    def _find_services_for_uds(self, message: bytes | bytearray) -> list[DiagService]:
+    def _find_services_for_uds(self, message: ByteSequence) -> list[DiagService]:
         prefix_tree = self._prefix_tree
 
         # Find matching service(s) in prefix tree
@@ -361,7 +362,7 @@ class DiagLayer:
                 possible_services += cast(list[DiagService], prefix_tree[-1])
         return possible_services
 
-    def _decode(self, message: bytes | bytearray,
+    def _decode(self, message: ByteSequence,
                 candidate_services: Iterable[DiagService]) -> list[Message]:
         decoded_messages: list[Message] = []
 
@@ -401,13 +402,12 @@ class DiagLayer:
 
         return decoded_messages
 
-    def decode(self, message: bytes | bytearray) -> list[Message]:
+    def decode(self, message: ByteSequence) -> list[Message]:
         candidate_services = self._find_services_for_uds(message)
 
         return self._decode(message, candidate_services)
 
-    def decode_response(self, response: bytes | bytearray,
-                        request: bytes | bytearray) -> list[Message]:
+    def decode_response(self, response: ByteSequence, request: ByteSequence) -> list[Message]:
         candidate_services = self._find_services_for_uds(request)
         if candidate_services is None:
             raise DecodeError(f"Couldn't find corresponding service for request {request.hex()}.")

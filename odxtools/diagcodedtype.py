@@ -9,7 +9,7 @@ from .encoding import Encoding, get_string_encoding
 from .exceptions import odxassert, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId
-from .odxtypes import AtomicOdxType, DataType, odxstr_to_bool
+from .odxtypes import AtomicOdxType, ByteSequence, DataType, odxstr_to_bool
 from .snrefcontext import SnRefContext
 
 # Allowed diag-coded types
@@ -75,7 +75,7 @@ class DiagCodedType:
     def get_static_bit_length(self) -> int | None:
         return None
 
-    def _minimal_byte_length_of(self, internal_value: bytes | bytearray | str) -> int:
+    def _minimal_byte_length_of(self, internal_value: ByteSequence | str) -> int:
         """Helper method to get the minimal byte length.
         (needed for LeadingLength- and MinMaxLengthType)
         """

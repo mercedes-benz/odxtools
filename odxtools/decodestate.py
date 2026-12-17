@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from .encoding import Encoding, get_string_encoding
 from .exceptions import DecodeError, odxassert, odxraise, strict_mode
-from .odxtypes import AtomicOdxType, DataType, ParameterValue
+from .odxtypes import AtomicOdxType, ByteSequence, DataType, ParameterValue
 
 if TYPE_CHECKING:
     from .parameters.parameter import Parameter
@@ -17,7 +17,7 @@ class DecodeState:
     """Utility class to be used while decoding a message."""
 
     #: bytes to be decoded
-    coded_message: bytes | bytearray
+    coded_message: ByteSequence
 
     #: Absolute position of the origin
     #:

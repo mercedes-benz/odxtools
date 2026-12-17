@@ -16,7 +16,8 @@ def bytefield_to_bytearray(bytefield: str) -> bytearray:
     return bytearray([int(x, 16) for x in bytes_string])
 
 
-BytesTypes = bytearray | bytes | SupportsBytes
+ByteSequence = bytes | bytearray
+BytesTypes = ByteSequence | SupportsBytes
 AtomicOdxType = str | int | float | BytesTypes
 
 # dictionary mapping short names to a Parameter that needs to be

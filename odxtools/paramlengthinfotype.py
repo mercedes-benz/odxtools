@@ -11,7 +11,7 @@ from .encodestate import EncodeState
 from .exceptions import EncodeError, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
-from .odxtypes import AtomicOdxType, DataType
+from .odxtypes import AtomicOdxType, BytesTypes, DataType
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -64,14 +64,25 @@ class ParamLengthInfoType(DiagCodedType):
             # the length key is implicit, i.e., we need to set the
             # value for the length key in the encode_state based on
             # the value passed here.
-            if self.base_data_type in [
-                    DataType.A_BYTEFIELD,
+            if self.base_data_type == DataType.A_BYTEFIELD:
+                if not isinstance(internal_value, BytesTypes):
+                    odxraise(
+                        f"Expected bytes value for ParamLengthInfoType, "
+                        f"got {type(internal_value).__name__}", EncodeError)
+                    return
+                internal_value = bytes(internal_value)
+                bit_length = 8 * len(internal_value)
+            elif self.base_data_type in [
                     DataType.A_ASCIISTRING,
                     DataType.A_UTF8STRING,
                     DataType.A_UNICODE2STRING,
             ]:
-                bit_length = 8 * self._minimal_byte_length_of(
-                    cast(bytes | bytearray | str, internal_value))
+                if not isinstance(internal_value, str):
+                    odxraise(
+                        f"Expected string value for ParamLengthInfoType, "
+                        f"got {type(internal_value).__name__}", EncodeError)
+                    return
+                bit_length = 8 * self._minimal_byte_length_of(internal_value)
             elif self.base_data_type in [DataType.A_INT32, DataType.A_UINT32]:
                 if not isinstance(internal_value, int):
                     odxraise()

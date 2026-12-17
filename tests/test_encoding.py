@@ -1631,6 +1631,89 @@ class TestEncodeRequest(unittest.TestCase):
         self.assertEqual(
             resp.coded_const_prefix(bytearray(b"\x22\xf1\x90")), bytearray(b"\x62\xf1\x90"))
 
+    def test_param_length_info_type_accepts_supports_bytes_without_len(self) -> None:
+
+        class BytesLike:
+
+            def __bytes__(self) -> bytes:
+                return b"\xde\xad\xbe"
+
+        length_key_id = OdxLinkId("param.length_key_supports_bytes", doc_frags)
+        length_key = LengthKeyParameter(
+            odx_id=length_key_id,
+            short_name="length_key",
+            dop_ref=OdxLinkRef("dop.unused", doc_frags),
+        )
+        dct = ParamLengthInfoType(
+            base_data_type=DataType.A_BYTEFIELD,
+            length_key_ref=OdxLinkRef.from_id(length_key_id),
+        )
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update({length_key_id: length_key})
+        dct._resolve_odxlinks(odxlinks)
+
+        encode_state = EncodeState()
+        dct.encode_into_pdu(BytesLike(), encode_state)
+
+        self.assertEqual(encode_state.length_keys["length_key"], 24)
+        self.assertEqual(encode_state.coded_message, bytearray(b"\xde\xad\xbe"))
+
+    def test_emplace_bytes_handles_aliased_buffers(self) -> None:
+        aliased = EncodeState()
+        aliased.emplace_bytes(b"\x12")
+        aliased.emplace_bytes(aliased.coded_message)
+
+        expected = EncodeState()
+        expected.emplace_bytes(b"\x12")
+        expected.emplace_bytes(bytes(expected.coded_message))
+
+        self.assertEqual(aliased.coded_message, expected.coded_message)
+        self.assertEqual(aliased.used_mask, expected.used_mask)
+        self.assertEqual(aliased.cursor_byte_position, expected.cursor_byte_position)
+
+        masked_aliased = EncodeState()
+        masked_aliased.emplace_bytes(b"\xaa", obj_used_mask=b"\x0f")
+        masked_aliased.emplace_bytes(
+            masked_aliased.coded_message, obj_used_mask=masked_aliased.used_mask)
+
+        masked_expected = EncodeState()
+        masked_expected.emplace_bytes(b"\xaa", obj_used_mask=b"\x0f")
+        masked_expected.emplace_bytes(
+            bytes(masked_expected.coded_message), obj_used_mask=bytes(masked_expected.used_mask))
+
+        self.assertEqual(masked_aliased.coded_message, masked_expected.coded_message)
+        self.assertEqual(masked_aliased.used_mask, masked_expected.used_mask)
+        self.assertEqual(masked_aliased.cursor_byte_position, masked_expected.cursor_byte_position)
+
+    def test_emplace_bytes_snapshots_mask_before_overwriting_it(self) -> None:
+        state = EncodeState()
+        state.emplace_bytes(b"\x0f")
+        state.cursor_byte_position = 0
+
+        with self.assertWarns(OdxWarning):
+            state.emplace_bytes(b"\x05", obj_used_mask=state.coded_message)
+
+        self.assertEqual(state.coded_message, b"\x05")
+        self.assertEqual(state.used_mask, b"\xff")
+        self.assertEqual(state.cursor_byte_position, 1)
+
+    def test_decode_message_non_strict_fallback_snapshots_bytearray(self) -> None:
+        from unittest.mock import patch
+
+        from odxtools.loadfile import load_pdx_file
+
+        odxdb = load_pdx_file("./examples/somersault.pdx")
+        service = odxdb.ecus.somersault_lazy.services.tester_present
+
+        raw = bytearray(b"\x99\x00")
+        with (patch("odxtools.exceptions.strict_mode", False), warnings.catch_warnings()):
+            warnings.simplefilter("ignore")
+            msg = service.decode_message(raw)
+
+        raw[:] = b"\x00\x00"
+        self.assertIs(type(msg.coded_message), bytes)
+        self.assertEqual(msg.coded_message, b"\x99\x00")
+
 
 if __name__ == "__main__":
     unittest.main()
