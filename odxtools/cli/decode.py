@@ -15,7 +15,7 @@ _odxtools_tool_name_ = "decode"
 
 
 def get_display_value(v: ParameterValue) -> str:
-    if isinstance(v, (bytes, bytearray)):
+    if isinstance(v, ByteSequence):
         return v.hex(" ")
     elif isinstance(v, int):
         return f"{v} (0x{v:x})"

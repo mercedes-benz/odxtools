@@ -121,7 +121,7 @@ class Response(IdentifiableElement):
         return encode_state.coded_message
 
     def decode(self, message: ByteSequence) -> ParameterValueDict:
-        decode_state = DecodeState(coded_message=bytes(message))
+        decode_state = DecodeState(coded_message=message)
         param_values = self.decode_from_pdu(decode_state)
 
         if not isinstance(param_values, dict):
