@@ -1628,7 +1628,8 @@ class TestEncodeRequest(unittest.TestCase):
                     short_name="did", request_byte_position=1, byte_length=2, byte_position=1),
             ]))
         self.assertEqual(req.coded_const_prefix(bytearray(b"\x22")), bytearray(b"\x22"))
-        self.assertEqual(resp.coded_const_prefix(bytearray(b"\x22\xf1\x90")), bytearray(b"\x62\xf1\x90"))
+        self.assertEqual(
+            resp.coded_const_prefix(bytearray(b"\x22\xf1\x90")), bytearray(b"\x62\xf1\x90"))
 
 
 if __name__ == "__main__":

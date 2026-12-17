@@ -9,10 +9,10 @@ from xml.etree import ElementTree
 import odxtools
 from odxtools.odxlink import OdxLinkId, OdxLinkRef
 from odxtools.odxtypes import DataType
-from odxtools.paramlengthinfotype import ParamLengthInfoType
-from odxtools.standardlengthtype import StandardLengthType
 from odxtools.parameters.lengthkeyparameter import LengthKeyParameter
 from odxtools.parameters.valueparameter import ValueParameter
+from odxtools.paramlengthinfotype import ParamLengthInfoType
+from odxtools.standardlengthtype import StandardLengthType
 
 XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
 

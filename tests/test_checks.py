@@ -11,15 +11,15 @@ from unittest import mock
 import odxtools
 from odxtools.checks import DEFAULT_RULES, Finding, Rule, Severity, run_checks
 from odxtools.checks.nrc_const_without_value import NrcConstWithoutValue
+from odxtools.checks.overlapping_parameters import (OverlappingParameters, _bit_span, _overlaps,
+                                                    _place)
 from odxtools.checks.rule import is_composite_codec
+from odxtools.cli import _parser_utils
+from odxtools.cli import check as check_tool
 from odxtools.compositecodec import CompositeCodec
 from odxtools.element import IdentifiableElement
 from odxtools.exceptions import odxrequire
 from odxtools.nameditemlist import NamedItemList
-from odxtools.checks.overlapping_parameters import (OverlappingParameters, _bit_span, _overlaps,
-                                                    _place)
-from odxtools.cli import _parser_utils
-from odxtools.cli import check as check_tool
 from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkId
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.valueparameter import ValueParameter
