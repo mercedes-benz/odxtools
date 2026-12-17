@@ -13,10 +13,13 @@ from odxtools.compumethods.identicalcompumethod import IdenticalCompuMethod
 from odxtools.database import Database
 from odxtools.dataobjectproperty import DataObjectProperty
 from odxtools.description import Description
+from odxtools.determinenumberofitems import DetermineNumberOfItems
+from odxtools.dynamiclengthfield import DynamicLengthField
 from odxtools.dynamicendmarkerfield import DynamicEndmarkerField
 from odxtools.dynenddopref import DynEndDopRef
 from odxtools.encodestate import EncodeState
 from odxtools.endofpdufield import EndOfPduField
+from odxtools.environmentdatadescription import EnvironmentDataDescription
 from odxtools.exceptions import DecodeError, EncodeError, OdxError, odxrequire
 from odxtools.loadfile import load_pdx_file
 from odxtools.odxlink import OdxLinkId, OdxLinkRef
@@ -26,6 +29,8 @@ from odxtools.parameters.tablekeyparameter import TableKeyParameter
 from odxtools.parameters.valueparameter import ValueParameter
 from odxtools.physicaltype import PhysicalType
 from odxtools.preconditionstateref import PreConditionStateRef
+from odxtools.specialdata import SpecialData
+from odxtools.specialdatagroup import SpecialDataGroup
 from odxtools.standardlengthtype import StandardLengthType
 from odxtools.staticfield import StaticField
 from odxtools.tablediagcommconnector import TableDiagCommConnector
@@ -600,6 +605,13 @@ class TestWritePdx(unittest.TestCase):
         struct = dds.structures.forward_flips_grudgingly_done_recall
         num_flips_id = dds.data_object_props.num_flips.odx_id
 
+        # an environment data description which the fields can refer to
+        env_data_desc = EnvironmentDataDescription(
+            short_name="env_data_desc",
+            odx_id=OdxLinkId("somersault.EDD.env_data_desc", doc_frags),
+            param_snref="dtc")
+        dds.env_data_descs.append(env_data_desc)
+
         # a field which references its structure by short name and
         # which is not visible
         dds.static_fields.append(
@@ -608,8 +620,19 @@ class TestWritePdx(unittest.TestCase):
                 odx_id=OdxLinkId("somersault.SF.static_field", doc_frags),
                 structure_snref=struct.short_name,
                 is_visible_raw=False,
+                admin_data=AdminData(language="en-US"),
+                sdgs=[SpecialDataGroup(values=[SpecialData(semantic_info="si", value="hello")])],
                 fixed_number_of_items=2,
                 item_byte_size=4))
+        dds.dynamic_length_fields.append(
+            DynamicLengthField(
+                short_name="dynamic_length_field",
+                odx_id=OdxLinkId("somersault.DLF.dynamic_length_field", doc_frags),
+                env_data_desc_ref=OdxLinkRef.from_id(env_data_desc.odx_id),
+                offset=1,
+                determine_number_of_items=DetermineNumberOfItems(
+                    byte_position=0,
+                    dop_ref=OdxLinkRef(ref_id=num_flips_id.local_id, ref_docs=doc_frags))))
         dds.dynamic_endmarker_fields.append(
             DynamicEndmarkerField(
                 short_name="endmarker_field",
@@ -621,7 +644,7 @@ class TestWritePdx(unittest.TestCase):
             EndOfPduField(
                 short_name="end_of_pdu_field",
                 odx_id=OdxLinkId("somersault.EOPDU.end_of_pdu_field", doc_frags),
-                structure_ref=OdxLinkRef.from_id(struct.odx_id),
+                env_data_desc_snref=env_data_desc.short_name,
                 is_visible_raw=True))
 
         db2 = self._write_and_load(db)
@@ -634,6 +657,18 @@ class TestWritePdx(unittest.TestCase):
         self.assertEqual(sf.structure.short_name, struct.short_name)
         self.assertIs(sf.is_visible_raw, False)
         self.assertEqual((sf.fixed_number_of_items, sf.item_byte_size), (2, 4))
+        self.assertEqual(odxrequire(sf.admin_data).language, "en-US")
+        self.assertEqual(len(sf.sdgs), 1)
+        sd = sf.sdgs[0].values[0]
+        assert isinstance(sd, SpecialData)
+        self.assertEqual((sd.semantic_info, sd.value), ("si", "hello"))
+
+        dlf = dds2.dynamic_length_fields.dynamic_length_field
+        self.assertIsNone(dlf.structure_ref)
+        self.assertEqual(odxrequire(dlf.env_data_desc_ref).ref_id, env_data_desc.odx_id.local_id)
+        self.assertEqual(odxrequire(dlf._env_data_desc).short_name, env_data_desc.short_name)
+        self.assertEqual(dlf.offset, 1)
+        self.assertEqual(dlf.determine_number_of_items.dop.short_name, "num_flips")
 
         demf = dds2.dynamic_endmarker_fields.endmarker_field
         self.assertEqual(odxrequire(demf.structure_ref).ref_id, struct.odx_id.local_id)
@@ -642,7 +677,9 @@ class TestWritePdx(unittest.TestCase):
         self.assertEqual(demf.termination_value, 255)
 
         eopdu = dds2.end_of_pdu_fields.end_of_pdu_field
-        self.assertEqual(eopdu.structure.short_name, struct.short_name)
+        self.assertIsNone(eopdu.structure_ref)
+        self.assertEqual(eopdu.env_data_desc_snref, env_data_desc.short_name)
+        self.assertEqual(odxrequire(eopdu._env_data_desc).short_name, env_data_desc.short_name)
         self.assertIs(eopdu.is_visible_raw, True)
 
 

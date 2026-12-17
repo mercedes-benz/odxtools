@@ -3,14 +3,11 @@
  # SPDX-License-Identifier: MIT
 -#}
 
-{%- import('macros/printElementId.xml.jinja2') as peid %}
 {%- import('macros/printField.xml.jinja2') as pf %}
 
 {%- macro printDynamicLengthField(dlf) -%}
-<DYNAMIC-LENGTH-FIELD {{-peid.printElementIdAttribs(dlf)}}
-                      {{- pf.printFieldAttribs(dlf) }}{#- #}>
- {{ peid.printElementIdSubtags(dlf)|indent(1) }}
- {{- pf.printFieldItemRef(dlf)|indent(1) }}
+<DYNAMIC-LENGTH-FIELD {{- pf.printFieldAttribs(dlf) }}{#- #}>
+ {{- pf.printFieldSubtags(dlf)|indent(1) }}
  <OFFSET>{{dlf.offset}}</OFFSET>
  <DETERMINE-NUMBER-OF-ITEMS>
    {%- set dni = dlf.determine_number_of_items %}

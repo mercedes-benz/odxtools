@@ -3,9 +3,18 @@
  # SPDX-License-Identifier: MIT
 -#}
 
+{%- import('macros/printDOP.xml.jinja2') as pdop %}
+
 {#- the XML attributes which all kinds of fields have in common #}
 {%- macro printFieldAttribs(field) -%}
+{{- pdop.printComplexDopAttribs(field) }}
 {{- make_bool_xml_attrib("IS-VISIBLE", field.is_visible_raw) }}
+{%- endmacro -%}
+
+{#- the sub-elements which all kinds of fields have in common #}
+{%- macro printFieldSubtags(field) -%}
+{{- pdop.printComplexDopSubtags(field) }}
+{{- printFieldItemRef(field) }}
 {%- endmacro -%}
 
 {#- the reference to the structure or the environment data
