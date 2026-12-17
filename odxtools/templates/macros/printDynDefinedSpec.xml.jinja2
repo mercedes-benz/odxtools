@@ -22,6 +22,12 @@
     {%- if diddmi.read_dyn_def_message_snref is not none %}
     <READ-DYN-DEF-MESSAGE-SNREF SHORT-NAME="{{diddmi.read_dyn_def_message_snref}}" />
     {%- endif %}
+    {%- if diddmi.dyn_def_message_ref is not none %}
+    <DYN-DEF-MESSAGE-REF {{make_ref_attribs(diddmi.dyn_def_message_ref)}} />
+    {%- endif %}
+    {%- if diddmi.dyn_def_message_snref is not none %}
+    <DYN-DEF-MESSAGE-SNREF SHORT-NAME="{{diddmi.dyn_def_message_snref}}" />
+    {%- endif %}
     {%- if diddmi.supported_dyn_ids %}
     <SUPPORTED-DYN-IDS>
       {%- for dynid in diddmi.supported_dyn_ids %}

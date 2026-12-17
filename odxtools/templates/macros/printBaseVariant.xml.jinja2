@@ -7,6 +7,7 @@
 {%- import('macros/printComparamRef.xml.jinja2') as pcom %}
 {%- import('macros/printParentRef.xml.jinja2') as pparref %}
 {%- import('macros/printDiagVariable.xml.jinja2') as pdv %}
+{%- import('macros/printDynDefinedSpec.xml.jinja2') as pdynspec %}
 {%- import('macros/printBaseVariantPattern.xml.jinja2') as pbvp %}
 
 {%- macro printBaseVariant(base_variant) -%}
@@ -35,7 +36,7 @@
   {%- endif %}
 
   {%- if dlr.dyn_defined_spec %}
-  {{ pdynspec.printPrintDefinedSpec(dlr.dyn_defined_spec)|indent(2) }}
+  {{ pdynspec.printDynDefinedSpec(dlr.dyn_defined_spec)|indent(2) }}
   {%- endif %}
 
   {%- if dlr.base_variant_pattern is not none %}
