@@ -10,5 +10,12 @@
  {{ peid.printElementIdSubtags(state_transition)|indent(1) }}
  <SOURCE-SNREF SHORT-NAME="{{state_transition.source_snref}}" />
  <TARGET-SNREF SHORT-NAME="{{state_transition.target_snref}}" />
+{%- set eam = state_transition.external_access_method %}
+{%- if eam is not none %}
+ <EXTERNAL-ACCESS-METHOD {{-peid.printElementIdAttribs(eam)}}>
+  {{ peid.printElementIdSubtags(eam)|indent(2) }}
+  <METHOD>{{eam.method|e}}</METHOD>
+ </EXTERNAL-ACCESS-METHOD>
+{%- endif %}
 </STATE-TRANSITION>
 {%- endmacro -%}
