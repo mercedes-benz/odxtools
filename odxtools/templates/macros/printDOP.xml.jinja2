@@ -136,7 +136,8 @@
  {%- if hasattr(dtc, "ref_id") %}
   <DTC-REF {{make_ref_attribs(dtc)}} />
  {%- else %}
-  <DTC {{-peid.printElementIdAttribs(dtc)}}>
+  <DTC {{-peid.printElementIdAttribs(dtc)}}
+       {{- make_bool_xml_attrib("IS-TEMPORARY", dtc.is_temporary_raw) }}>
    <SHORT-NAME>{{dtc.short_name}}</SHORT-NAME>
    <TROUBLE-CODE>{{dtc.trouble_code}}</TROUBLE-CODE>
   {%- if dtc.display_trouble_code is not none   %}
