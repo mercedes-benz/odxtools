@@ -13,7 +13,10 @@ from odxtools.compumethods.identicalcompumethod import IdenticalCompuMethod
 from odxtools.database import Database
 from odxtools.dataobjectproperty import DataObjectProperty
 from odxtools.description import Description
+from odxtools.dynamicendmarkerfield import DynamicEndmarkerField
+from odxtools.dynenddopref import DynEndDopRef
 from odxtools.encodestate import EncodeState
+from odxtools.endofpdufield import EndOfPduField
 from odxtools.exceptions import DecodeError, EncodeError, OdxError, odxrequire
 from odxtools.loadfile import load_pdx_file
 from odxtools.odxlink import OdxLinkId, OdxLinkRef
@@ -24,6 +27,7 @@ from odxtools.parameters.valueparameter import ValueParameter
 from odxtools.physicaltype import PhysicalType
 from odxtools.preconditionstateref import PreConditionStateRef
 from odxtools.standardlengthtype import StandardLengthType
+from odxtools.staticfield import StaticField
 from odxtools.tablediagcommconnector import TableDiagCommConnector
 from odxtools.tablerow import TableRow
 from odxtools.utils import retarget_snrefs
@@ -586,6 +590,60 @@ class TestWritePdx(unittest.TestCase):
         self.assertTrue(table_row2.is_final)
         self.assertEqual(len(table_row2.pre_condition_state_refs), 1)
         self.assertEqual(table_row2.pre_condition_state_refs[0].ref_id, pcs_ref.ref_id)
+
+    def test_write_fields(self) -> None:
+        # use a private copy of the database because it gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        dds = odxrequire(
+            db.diag_layers.somersault_base_variant.diag_layer_raw.diag_data_dictionary_spec)
+        doc_frags = dds.data_object_props.num_flips.odx_id.doc_fragments
+        struct = dds.structures.forward_flips_grudgingly_done_recall
+        num_flips_id = dds.data_object_props.num_flips.odx_id
+
+        # a field which references its structure by short name and
+        # which is not visible
+        dds.static_fields.append(
+            StaticField(
+                short_name="static_field",
+                odx_id=OdxLinkId("somersault.SF.static_field", doc_frags),
+                structure_snref=struct.short_name,
+                is_visible_raw=False,
+                fixed_number_of_items=2,
+                item_byte_size=4))
+        dds.dynamic_endmarker_fields.append(
+            DynamicEndmarkerField(
+                short_name="endmarker_field",
+                odx_id=OdxLinkId("somersault.DEMF.endmarker_field", doc_frags),
+                structure_ref=OdxLinkRef.from_id(struct.odx_id),
+                dyn_end_dop_ref=DynEndDopRef(
+                    ref_id=num_flips_id.local_id, ref_docs=doc_frags, termination_value_raw="255")))
+        dds.end_of_pdu_fields.append(
+            EndOfPduField(
+                short_name="end_of_pdu_field",
+                odx_id=OdxLinkId("somersault.EOPDU.end_of_pdu_field", doc_frags),
+                structure_ref=OdxLinkRef.from_id(struct.odx_id),
+                is_visible_raw=True))
+
+        db2 = self._write_and_load(db)
+        dds2 = odxrequire(
+            db2.diag_layers.somersault_base_variant.diag_layer_raw.diag_data_dictionary_spec)
+
+        sf = dds2.static_fields.static_field
+        self.assertIsNone(sf.structure_ref)
+        self.assertEqual(sf.structure_snref, struct.short_name)
+        self.assertEqual(sf.structure.short_name, struct.short_name)
+        self.assertIs(sf.is_visible_raw, False)
+        self.assertEqual((sf.fixed_number_of_items, sf.item_byte_size), (2, 4))
+
+        demf = dds2.dynamic_endmarker_fields.endmarker_field
+        self.assertEqual(odxrequire(demf.structure_ref).ref_id, struct.odx_id.local_id)
+        self.assertIsNone(demf.is_visible_raw)
+        self.assertEqual(demf.dyn_end_dop.short_name, "num_flips")
+        self.assertEqual(demf.termination_value, 255)
+
+        eopdu = dds2.end_of_pdu_fields.end_of_pdu_field
+        self.assertEqual(eopdu.structure.short_name, struct.short_name)
+        self.assertIs(eopdu.is_visible_raw, True)
 
 
 if __name__ == "__main__":

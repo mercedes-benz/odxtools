@@ -4,11 +4,13 @@
 -#}
 
 {%- import('macros/printElementId.xml.jinja2') as peid %}
+{%- import('macros/printField.xml.jinja2') as pf %}
 
 {%- macro printDynamicLengthField(dlf) -%}
-<DYNAMIC-LENGTH-FIELD {{-peid.printElementIdAttribs(dlf)}}>
+<DYNAMIC-LENGTH-FIELD {{-peid.printElementIdAttribs(dlf)}}
+                      {{- pf.printFieldAttribs(dlf) }}{#- #}>
  {{ peid.printElementIdSubtags(dlf)|indent(1) }}
- <BASIC-STRUCTURE-REF {{make_ref_attribs(dlf.structure_ref)}} />
+ {{- pf.printFieldItemRef(dlf)|indent(1) }}
  <OFFSET>{{dlf.offset}}</OFFSET>
  <DETERMINE-NUMBER-OF-ITEMS>
    {%- set dni = dlf.determine_number_of_items %}
