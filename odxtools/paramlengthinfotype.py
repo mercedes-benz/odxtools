@@ -8,6 +8,7 @@ from typing_extensions import override
 from .decodestate import DecodeState
 from .diagcodedtype import DctType, DiagCodedType
 from .encodestate import EncodeState
+from .encoding import Encoding
 from .exceptions import EncodeError, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
@@ -77,6 +78,13 @@ class ParamLengthInfoType(DiagCodedType):
                 bit_length = int(internal_value).bit_length()
                 if self.base_data_type == DataType.A_INT32:
                     bit_length += 1
+                elif self.base_type_encoding in (Encoding.BCD_P, Encoding.BCD_UP):
+                    # BCD stores each decimal digit in a nibble
+                    # (packed) or in a byte (unpacked), so the binary
+                    # bit length of the value is too small
+                    num_digits = len(str(int(internal_value))) if bit_length > 0 else 0
+                    digit_bits = 4 if self.base_type_encoding == Encoding.BCD_P else 8
+                    bit_length = digit_bits * num_digits
                 # Round up
                 bit_length = ((bit_length + 7) // 8) * 8
             elif self.base_data_type == DataType.A_FLOAT32:
