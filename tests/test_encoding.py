@@ -36,6 +36,7 @@ from odxtools.parameters.codedconstparameter import CodedConstParameter
 from odxtools.parameters.lengthkeyparameter import LengthKeyParameter
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.parameter import Parameter
+from odxtools.parameters.physicalconstantparameter import PhysicalConstantParameter
 from odxtools.parameters.systemparameter import SystemParameter
 from odxtools.parameters.tablekeyparameter import TableKeyParameter
 from odxtools.parameters.tablestructparameter import TableStructParameter
@@ -755,7 +756,14 @@ class TestEncodeRequest(unittest.TestCase):
                             short_name="blabla_1",
                             diag_coded_type=dct,
                             coded_value_raw=str(0x01),
-                        )
+                        ),
+                        # the value of PHYS-CONST parameters is set up
+                        # when resolving short name references
+                        PhysicalConstantParameter(
+                            short_name="blabla_phys",
+                            dop_ref=OdxLinkRef.from_id(dop.odx_id),
+                            physical_constant_value_raw=str(0x42),
+                        ),
                     ])),
                 EnvironmentData(
                     odx_id=OdxLinkId("DTCs.trouble_explanation.reason_for_2", doc_frags),
@@ -815,7 +823,13 @@ class TestEncodeRequest(unittest.TestCase):
 
         # test environment data for DCT 0x112233
         raw_data = resp.encode(DTC=0x112233, dtc_info={})
-        self.assertEqual(raw_data.hex(), "112233ee01")
+        self.assertEqual(raw_data.hex(), "112233ee0142")
+        decoded = resp.decode(raw_data)
+        self.assertEqual(decoded["dtc_info"], {
+            "blabla_boiler": 0xee,
+            "blabla_1": 0x01,
+            "blabla_phys": 0x42
+        })
 
         # test environment data for DCT 0x445566
         raw_data = resp.encode(DTC=0x445566, dtc_info={})
