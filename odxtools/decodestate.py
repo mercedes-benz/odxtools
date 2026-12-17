@@ -231,7 +231,10 @@ class DecodeState:
         # packed BCD
         result = 0
         factor = 1
+        raw_value = value
         while value > 0:
+            if (value & 0xf) > 9:
+                odxraise(f"0x{raw_value:x} is not a valid packed BCD value", DecodeError)
             result += (value & 0xf) * factor
             factor *= 10
             value >>= 4
@@ -243,7 +246,10 @@ class DecodeState:
         # unpacked BCD
         result = 0
         factor = 1
+        raw_value = value
         while value > 0:
+            if (value & 0xf) > 9:
+                odxraise(f"0x{raw_value:x} is not a valid unpacked BCD value", DecodeError)
             result += (value & 0xf) * factor
             factor *= 10
             value >>= 8
