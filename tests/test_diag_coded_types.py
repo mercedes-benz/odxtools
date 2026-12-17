@@ -482,6 +482,45 @@ class TestParamLengthInfoType(unittest.TestCase):
             coded_message=bytes(state.coded_message), length_keys=dict(state.length_keys))
         self.assertEqual(dct.decode_from_pdu(decode_state), "Müller")
 
+    def test_encode_param_info_length_type_bcd(self) -> None:
+        length_key_id = OdxLinkId("param.length_key", doc_frags)
+        length_key = LengthKeyParameter(
+            odx_id=length_key_id,
+            short_name="length_key",
+            dop_ref=OdxLinkRef("DOP.uint8", doc_frags),
+            byte_position=0,
+        )
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update({length_key_id: length_key})
+
+        # the implicit length key of BCD-encoded values depends on
+        # the number of decimal digits, not on the binary bit length
+        for encoding, value, expected in [
+            (Encoding.BCD_P, 99, "99"),
+            (Encoding.BCD_P, 100, "0100"),
+            (Encoding.BCD_P, 255, "0255"),
+            (Encoding.BCD_P, 12345, "012345"),
+            (Encoding.BCD_UP, 9, "09"),
+            (Encoding.BCD_UP, 10, "0100"),
+            (Encoding.BCD_UP, 123, "010203"),
+        ]:
+            with self.subTest(encoding=encoding, value=value):
+                dct = ParamLengthInfoType(
+                    base_data_type=DataType.A_UINT32,
+                    base_type_encoding=encoding,
+                    length_key_ref=OdxLinkRef.from_id(length_key_id),
+                )
+                dct._resolve_odxlinks(odxlinks)
+
+                state = EncodeState()
+                dct.encode_into_pdu(value, state)
+                self.assertEqual(state.coded_message.hex(), expected)
+                self.assertEqual(state.length_keys.get("length_key"), 4 * len(expected))
+
+                decode_state = DecodeState(
+                    coded_message=bytes(state.coded_message), length_keys=dict(state.length_keys))
+                self.assertEqual(dct.decode_from_pdu(decode_state), value)
+
     def test_end_to_end(self) -> None:
         # diag coded types
         diagcodedtypes = {
