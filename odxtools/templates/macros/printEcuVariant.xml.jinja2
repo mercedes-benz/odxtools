@@ -36,7 +36,7 @@
   {%- endif %}
 
   {%- if dlr.dyn_defined_spec %}
-  {{ pdynspec.printPrintDefinedSpec(dlr.dyn_defined_spec)|indent(4) }}
+  {{ pdynspec.printDynDefinedSpec(dlr.dyn_defined_spec)|indent(4) }}
   {%- endif %}
 
   {%- if dlr.ecu_variant_patterns %}
