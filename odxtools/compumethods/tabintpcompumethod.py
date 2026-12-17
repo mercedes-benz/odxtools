@@ -180,7 +180,7 @@ class TabIntpCompuMethod(CompuMethod):
         if not isinstance(internal_value, (int, float)):
             odxraise(
                 "The internal type of values of tab-intp compumethods must "
-                "either int or float", EncodeError)
+                "either int or float", DecodeError)
             return None
 
         odxassert(

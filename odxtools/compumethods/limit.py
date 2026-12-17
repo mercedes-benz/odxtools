@@ -80,7 +80,7 @@ class Limit:
             return compare_odx_values(value, self._value) < 0
 
         if self.interval_type != IntervalType.INFINITE:
-            odxraise("Unhandled interval type {self.interval_type}")
+            odxraise(f"Unhandled interval type {self.interval_type}")
 
         return True
 
@@ -105,6 +105,6 @@ class Limit:
             return compare_odx_values(value, self._value) > 0
 
         if self.interval_type != IntervalType.INFINITE:
-            odxraise("Unhandled interval type {self.interval_type}")
+            odxraise(f"Unhandled interval type {self.interval_type}")
 
         return True
