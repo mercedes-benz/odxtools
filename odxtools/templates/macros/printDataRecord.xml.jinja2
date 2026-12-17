@@ -28,7 +28,7 @@
     {#- #}{{data_record.datafile.value | e}}
   {#- #}</DATAFILE>
   {%- endif %}
-  {%- if data_record.data is defined %}
+  {%- if data_record.data is not none %}
   <DATA>{{data_record.data | e}}</DATA>
   {%- endif %}
 </DATA-RECORD>

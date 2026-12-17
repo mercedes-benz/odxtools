@@ -101,7 +101,7 @@ class DataRecord(NamedElement):
             data_id = IdentValue.from_et(did_elem, context)
         sdgs = [SpecialDataGroup.from_et(sdge, context) for sdge in et_element.iterfind("SDGS/SDG")]
         datafile = None
-        if (df_elem := et_element.find("DATA-FILE")) is not None:
+        if (df_elem := et_element.find("DATAFILE")) is not None:
             datafile = Datafile.from_et(df_elem, context)
         data = et_element.findtext("DATA")
 
