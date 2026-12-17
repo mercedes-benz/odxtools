@@ -89,6 +89,13 @@ class TestComposeUDS(unittest.TestCase):
         coded_response = response.encode(yeha_level=3, coded_request=coded_request)
         self.assertEqual(bytes(coded_response), bytes.fromhex("faba03"))
 
+    def test_is_response_pending_accepts_bytes_and_bytearray(self) -> None:
+        from odxtools.uds import is_response_pending
+
+        self.assertTrue(is_response_pending(b"\x7f\x22\x78", request_sid=0x22))
+        self.assertTrue(is_response_pending(bytearray(b"\x7f\x22\x78"), request_sid=0x22))
+        self.assertFalse(is_response_pending(bytearray(b"\x7f\x22\x11"), request_sid=0x22))
+
 
 @dataclass
 class X:

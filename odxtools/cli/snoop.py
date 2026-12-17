@@ -13,6 +13,7 @@ import odxtools.uds as uds
 from odxtools.diaglayers.protocol import Protocol
 from odxtools.exceptions import DecodeError
 from odxtools.isotp_state_machine import IsoTpStateMachine
+from odxtools.odxtypes import ByteSequence
 from odxtools.response import Response, ResponseType
 
 from . import _parser_utils
@@ -28,7 +29,7 @@ ecu_rx_id = None
 ecu_tx_id = None
 
 
-def handle_telegram(telegram_id: int, payload: bytes) -> None:
+def handle_telegram(telegram_id: int, payload: ByteSequence) -> None:
     global odx_diag_layer
     global last_request
 
@@ -84,7 +85,7 @@ def handle_telegram(telegram_id: int, payload: bytes) -> None:
     if odx_diag_layer is not None:
         try:
             decoded_message = odx_diag_layer.decode(payload)[0]
-            last_request = payload
+            last_request = decoded_message.coded_message
         except DecodeError:
             last_request = None
 

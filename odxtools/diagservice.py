@@ -11,7 +11,7 @@ from .message import Message
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
-from .odxtypes import ParameterValue, odxstr_to_bool
+from .odxtypes import ByteSequence, ParameterValue, odxstr_to_bool
 from .parameters.parameter import Parameter
 from .posresponsesuppressible import PosResponseSuppressible
 from .request import Request
@@ -183,7 +183,8 @@ class DiagService(DiagComm):
 
         self.request.print_free_parameters_info()
 
-    def decode_message(self, raw_message: bytes | bytearray) -> Message:
+    def decode_message(self, raw_message: ByteSequence) -> Message:
+        raw_message = bytes(raw_message)
         request_prefix = b''
         candidate_coding_objects: list[Request | Response] = [
             *self.positive_responses, *self.negative_responses
@@ -203,7 +204,7 @@ class DiagService(DiagComm):
             try:
                 result_list.append(
                     Message(
-                        coded_message=bytes(raw_message),
+                        coded_message=raw_message,
                         service=self,
                         coding_object=coding_object,
                         param_dict=coding_object.decode(raw_message)))
@@ -250,14 +251,14 @@ class DiagService(DiagComm):
         return self.request.encode(**kwargs)
 
     def encode_positive_response(self,
-                                 coded_request: bytes | bytearray,
+                                 coded_request: ByteSequence,
                                  response_index: int = 0,
                                  **kwargs: ParameterValue) -> bytearray:
         # TODO: Should the user decide the positive response or what are the differences?
         return self.positive_responses[response_index].encode(coded_request, **kwargs)
 
     def encode_negative_response(self,
-                                 coded_request: bytes | bytearray,
+                                 coded_request: ByteSequence,
                                  response_index: int = 0,
                                  **kwargs: ParameterValue) -> bytearray:
         return self.negative_responses[response_index].encode(coded_request, **kwargs)

@@ -498,6 +498,21 @@ def test_ecu_variant_matching(
     assert odxrequire(matcher.matching_variant).short_name == expected_variant
 
 
+def test_ecu_variant_matching_bytearray_response(ecu_variants: list[EcuVariant]) -> None:
+    req_resp_mapping = {
+        b"\x22\x10\x00": bytearray(as_bytes({"id": 2000})),
+        b"\x22\x20\x00": bytearray(as_bytes({"name": {
+            "english": "supplier_B"
+        }})),
+    }
+    matcher = VariantMatcher(variant_candidates=ecu_variants, use_cache=True)
+    for use_physical_addressing, req in matcher.request_loop():
+        assert use_physical_addressing
+        matcher.evaluate(req_resp_mapping[req])
+    assert matcher.has_match()
+    assert odxrequire(matcher.matching_variant).short_name == "ecu_variant2"
+
+
 @pytest.mark.parametrize("use_cache", [True, False])
 def test_no_match(ecu_variants: list[EcuVariant], use_cache: bool) -> None:
     # stores the responses for each request for the ECU-under-test

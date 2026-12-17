@@ -34,6 +34,7 @@ from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
 from odxtools.odxtypes import DataType, ParameterValueDict
 from odxtools.parameters.codedconstparameter import CodedConstParameter
 from odxtools.parameters.lengthkeyparameter import LengthKeyParameter
+from odxtools.parameters.matchingrequestparameter import MatchingRequestParameter
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.parameter import Parameter
 from odxtools.parameters.physicalconstantparameter import PhysicalConstantParameter
@@ -1632,6 +1633,135 @@ class TestEncodeRequest(unittest.TestCase):
             used_mask=b"\xff")
         self.assertEqual(encode_state.coded_message.hex(), "14")
         self.assertEqual(encode_state.used_mask.hex(), "3c")
+
+    def test_encode_state_and_prefix_accept_bytearray(self) -> None:
+        encode_state = EncodeState(triggering_request=bytearray(b"\xba\x12"))
+        encode_state.emplace_bytes(bytearray(b"\x12\x34"), obj_used_mask=bytearray(b"\xff\x0f"))
+        self.assertEqual(encode_state.coded_message, bytearray(b"\x12\x04"))
+        self.assertEqual(encode_state.used_mask, bytearray(b"\xff\x0f"))
+
+        masked_state = EncodeState(cursor_bit_position=2)
+        masked_state.emplace_atomic_value(
+            internal_value=0x5,
+            bit_length=4,
+            base_data_type=DataType.A_UINT32,
+            base_type_encoding=None,
+            is_highlow_byte_order=True,
+            used_mask=bytearray(b"\xff"))
+        self.assertEqual(masked_state.coded_message.hex(), "14")
+        self.assertEqual(masked_state.used_mask.hex(), "3c")
+
+        req = Request(
+            odx_id=OdxLinkId("req.bytearray_prefix", doc_frags),
+            short_name="req_bytearray_prefix",
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="sid",
+                    diag_coded_type=StandardLengthType(
+                        base_data_type=DataType.A_UINT32, bit_length=8),
+                    coded_value_raw="0x22",
+                    byte_position=0)
+            ]))
+        resp = Response(
+            odx_id=OdxLinkId("resp.bytearray_prefix", doc_frags),
+            short_name="resp_bytearray_prefix",
+            response_type=ResponseType.POSITIVE,
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="sid",
+                    diag_coded_type=StandardLengthType(
+                        base_data_type=DataType.A_UINT32, bit_length=8),
+                    coded_value_raw="0x62",
+                    byte_position=0),
+                MatchingRequestParameter(
+                    short_name="did", request_byte_position=1, byte_length=2, byte_position=1),
+            ]))
+        self.assertEqual(req.coded_const_prefix(bytearray(b"\x22")), bytearray(b"\x22"))
+        self.assertEqual(
+            resp.coded_const_prefix(bytearray(b"\x22\xf1\x90")), bytearray(b"\x62\xf1\x90"))
+
+    def test_param_length_info_type_accepts_supports_bytes_without_len(self) -> None:
+
+        class BytesLike:
+
+            def __bytes__(self) -> bytes:
+                return b"\xde\xad\xbe"
+
+        length_key_id = OdxLinkId("param.length_key_supports_bytes", doc_frags)
+        length_key = LengthKeyParameter(
+            odx_id=length_key_id,
+            short_name="length_key",
+            dop_ref=OdxLinkRef("dop.unused", doc_frags),
+        )
+        dct = ParamLengthInfoType(
+            base_data_type=DataType.A_BYTEFIELD,
+            length_key_ref=OdxLinkRef.from_id(length_key_id),
+        )
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update({length_key_id: length_key})
+        dct._resolve_odxlinks(odxlinks)
+
+        encode_state = EncodeState()
+        dct.encode_into_pdu(BytesLike(), encode_state)
+
+        self.assertEqual(encode_state.length_keys["length_key"], 24)
+        self.assertEqual(encode_state.coded_message, bytearray(b"\xde\xad\xbe"))
+
+    def test_emplace_bytes_handles_aliased_buffers(self) -> None:
+        aliased = EncodeState()
+        aliased.emplace_bytes(b"\x12")
+        aliased.emplace_bytes(aliased.coded_message)
+
+        expected = EncodeState()
+        expected.emplace_bytes(b"\x12")
+        expected.emplace_bytes(bytes(expected.coded_message))
+
+        self.assertEqual(aliased.coded_message, expected.coded_message)
+        self.assertEqual(aliased.used_mask, expected.used_mask)
+        self.assertEqual(aliased.cursor_byte_position, expected.cursor_byte_position)
+
+        masked_aliased = EncodeState()
+        masked_aliased.emplace_bytes(b"\xaa", obj_used_mask=b"\x0f")
+        masked_aliased.emplace_bytes(
+            masked_aliased.coded_message, obj_used_mask=masked_aliased.used_mask)
+
+        masked_expected = EncodeState()
+        masked_expected.emplace_bytes(b"\xaa", obj_used_mask=b"\x0f")
+        masked_expected.emplace_bytes(
+            bytes(masked_expected.coded_message), obj_used_mask=bytes(masked_expected.used_mask))
+
+        self.assertEqual(masked_aliased.coded_message, masked_expected.coded_message)
+        self.assertEqual(masked_aliased.used_mask, masked_expected.used_mask)
+        self.assertEqual(masked_aliased.cursor_byte_position, masked_expected.cursor_byte_position)
+
+    def test_emplace_bytes_snapshots_mask_before_overwriting_it(self) -> None:
+        state = EncodeState()
+        state.emplace_bytes(b"\x0f")
+        state.cursor_byte_position = 0
+
+        with self.assertWarns(OdxWarning):
+            state.emplace_bytes(b"\x05", obj_used_mask=state.coded_message)
+
+        self.assertEqual(state.coded_message, b"\x05")
+        self.assertEqual(state.used_mask, b"\xff")
+        self.assertEqual(state.cursor_byte_position, 1)
+
+    def test_decode_message_non_strict_fallback_snapshots_bytearray(self) -> None:
+        from unittest.mock import patch
+
+        from odxtools.loadfile import load_pdx_file
+
+        odxdb = load_pdx_file("./examples/somersault.pdx")
+        service = odxdb.ecus.somersault_lazy.services.tester_present
+
+        raw = bytearray(b"\x99\x00")
+        with (patch("odxtools.exceptions.strict_mode", False), warnings.catch_warnings()):
+            warnings.simplefilter("ignore")
+            msg = service.decode_message(raw)
+
+        raw[:] = b"\x00\x00"
+        self.assertIs(type(msg.coded_message), bytes)
+        self.assertEqual(msg.coded_message, b"\x99\x00")
 
 
 if __name__ == "__main__":

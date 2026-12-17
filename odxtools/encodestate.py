@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from .encoding import Encoding, get_string_encoding
 from .exceptions import EncodeError, OdxWarning, odxassert, odxraise
-from .odxtypes import AtomicOdxType, BytesTypes, DataType, ParameterValue
+from .odxtypes import AtomicOdxType, ByteSequence, BytesTypes, DataType, ParameterValue
 
 if TYPE_CHECKING:
     from .parameters.parameter import Parameter
@@ -37,7 +37,7 @@ class EncodeState:
     cursor_bit_position: int = 0
 
     #: If encoding a response: request that triggered the response
-    triggering_request: bytes | None = None
+    triggering_request: ByteSequence | None = None
 
     #: Mapping from the short name of a length-key parameter to bit
     #: lengths (specified by LengthKeyParameter)
@@ -93,7 +93,7 @@ class EncodeState:
         base_data_type: DataType,
         base_type_encoding: Encoding | None,
         is_highlow_byte_order: bool,
-        used_mask: bytes | None,
+        used_mask: ByteSequence | None,
         check_signed_range: bool = True,
     ) -> None:
         """Convert the internal_value to bytes and emplace this into the PDU
@@ -342,12 +342,17 @@ class EncodeState:
         self.emplace_bytes(coded, obj_used_mask=used_mask_raw)
 
     def emplace_bytes(self,
-                      new_data: bytes,
+                      new_data: ByteSequence,
                       obj_name: str | None = None,
-                      obj_used_mask: bytes | None = None) -> None:
+                      obj_used_mask: ByteSequence | None = None) -> None:
         if self.cursor_bit_position != 0:
             odxraise("EncodeState.emplace_bytes can only be called "
                      "for a bit position of 0!", RuntimeError)
+
+        if new_data is self.coded_message or new_data is self.used_mask:
+            new_data = bytes(new_data)
+        if obj_used_mask is self.coded_message or obj_used_mask is self.used_mask:
+            obj_used_mask = bytes(obj_used_mask)
 
         pos = self.cursor_byte_position
 

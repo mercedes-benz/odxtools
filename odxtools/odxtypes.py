@@ -16,7 +16,14 @@ def bytefield_to_bytearray(bytefield: str) -> bytearray:
     return bytearray([int(x, 16) for x in bytes_string])
 
 
-BytesTypes = bytearray | bytes | SupportsBytes
+# Type alias for raw byte sequences supporting direct sequence
+# operations such as indexing, slicing, `len()`, and `.hex()`.
+ByteSequence = bytes | bytearray
+
+# Type alias for values convertible to `bytes` via `bytes(x)`, used
+# for parameter/internal values where `SupportsBytes` objects are
+# accepted in addition to `ByteSequence`.
+BytesTypes = ByteSequence | SupportsBytes
 AtomicOdxType = str | int | float | BytesTypes
 
 # dictionary mapping short names to a Parameter that needs to be

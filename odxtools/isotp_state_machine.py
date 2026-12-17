@@ -12,6 +12,8 @@ from typing import TextIO
 import can
 from typing_extensions import override
 
+from .odxtypes import ByteSequence
+
 
 class IsoTp(IntEnum):
     # Frame types
@@ -49,7 +51,7 @@ class IsoTpStateMachine:
         self._telegram_data[telegram_idx] = None
         self._telegram_last_rx_fragment_idx[telegram_idx] = 0
 
-    def decode_rx_frame(self, rx_id: int, data: bytes | bytearray) -> Iterable[tuple[int, bytes]]:
+    def decode_rx_frame(self, rx_id: int, data: ByteSequence) -> Iterable[tuple[int, bytes]]:
         """Handle the ISO-TP state transitions caused by a CAN frame.
 
         E.g., add some data to a telegram, etc. Returns a generator of
@@ -256,16 +258,16 @@ class IsoTpStateMachine:
     ##############
     # Callbacks
     ##############
-    def on_single_frame(self, telegram_idx: int, frame_payload: bytes | bytearray) -> None:
+    def on_single_frame(self, telegram_idx: int, frame_payload: ByteSequence) -> None:
         """Callback method for when an ISO-TP message of type "single frame" has been received"""
         pass
 
-    def on_first_frame(self, telegram_idx: int, frame_payload: bytes | bytearray) -> None:
+    def on_first_frame(self, telegram_idx: int, frame_payload: ByteSequence) -> None:
         """Callback method for when an ISO-TP message of type "first frame" has been received"""
         pass
 
     def on_consecutive_frame(self, telegram_idx: int, segment_idx: int,
-                             frame_payload: bytes | bytearray) -> None:
+                             frame_payload: ByteSequence) -> None:
         """Callback method for when an ISO-TP message of type "consecutive frame" has been received"""
         pass
 
@@ -285,7 +287,7 @@ class IsoTpStateMachine:
         """Method called when a frame exhibiting an unknown frame type has been received"""
         pass
 
-    def on_telegram_complete(self, telegram_idx: int, telegram_payload: bytes | bytearray) -> None:
+    def on_telegram_complete(self, telegram_idx: int, telegram_payload: ByteSequence) -> None:
         """Method called when an ISO-TP telegram has been fully received"""
         pass
 
@@ -336,14 +338,14 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
         """
         return self._can_tx_ids[telegram_idx]
 
-    def on_single_frame(self, telegram_idx: int, frame_payload: bytes | bytearray) -> None:
+    def on_single_frame(self, telegram_idx: int, frame_payload: ByteSequence) -> None:
         # single frames are not acknowledged by flow control
         self._block_size[telegram_idx] = None
         self._frames_received[telegram_idx] = None
 
         super().on_single_frame(telegram_idx, frame_payload)
 
-    def on_first_frame(self, telegram_idx: int, frame_payload: bytes | bytearray) -> None:
+    def on_first_frame(self, telegram_idx: int, frame_payload: ByteSequence) -> None:
         # send ACK
         # rx_id = self.can_rx_id(telegram_idx)
         tx_id = self.can_tx_id(telegram_idx)
@@ -361,7 +363,7 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
         super().on_first_frame(telegram_idx, frame_payload)
 
     def on_consecutive_frame(self, telegram_idx: int, segment_idx: int,
-                             frame_payload: bytes | bytearray) -> None:
+                             frame_payload: ByteSequence) -> None:
         num_received = self._frames_received[telegram_idx]
         if num_received is None:
             # consecutive frame received before a first frame.

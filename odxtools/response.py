@@ -17,7 +17,7 @@ from .exceptions import odxraise
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId
-from .odxtypes import ParameterValue, ParameterValueDict
+from .odxtypes import ByteSequence, ParameterValue, ParameterValueDict
 from .parameters.createanyparameter import create_any_parameter_from_et
 from .parameters.parameter import Parameter
 from .snrefcontext import SnRefContext
@@ -110,7 +110,7 @@ class Response(IdentifiableElement):
         context.parameters = None
 
     def encode(self,
-               coded_request: bytes | bytearray | None = None,
+               coded_request: ByteSequence | None = None,
                **kwargs: ParameterValue) -> bytearray:
         encode_state = EncodeState(
             triggering_request=bytes(coded_request) if coded_request is not None else None,
@@ -120,7 +120,7 @@ class Response(IdentifiableElement):
 
         return encode_state.coded_message
 
-    def decode(self, message: bytes | bytearray) -> ParameterValueDict:
+    def decode(self, message: ByteSequence) -> ParameterValueDict:
         decode_state = DecodeState(coded_message=message)
         param_values = self.decode_from_pdu(decode_state)
 
@@ -155,5 +155,5 @@ class Response(IdentifiableElement):
 
         print(parameter_info(self.free_parameters), end="")
 
-    def coded_const_prefix(self, request_prefix: bytes = b'') -> bytearray:
+    def coded_const_prefix(self, request_prefix: ByteSequence = b'') -> bytearray:
         return composite_codec_get_coded_const_prefix(self, request_prefix)
