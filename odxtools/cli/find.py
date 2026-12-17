@@ -14,7 +14,7 @@ _odxtools_tool_name_ = "find"
 
 
 def get_display_value(v: ParameterValue) -> str:
-    if isinstance(v, bytes):
+    if isinstance(v, (bytes, bytearray)):
         return v.hex(" ")
     elif isinstance(v, int):
         return f"{v} (0x{v:x})"

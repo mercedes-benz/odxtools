@@ -70,7 +70,8 @@ class ParamLengthInfoType(DiagCodedType):
                     DataType.A_UTF8STRING,
                     DataType.A_UNICODE2STRING,
             ]:
-                bit_length = 8 * self._minimal_byte_length_of(cast(bytes | str, internal_value))
+                bit_length = 8 * self._minimal_byte_length_of(
+                    cast(bytes | bytearray | str, internal_value))
             elif self.base_data_type in [DataType.A_INT32, DataType.A_UINT32]:
                 if not isinstance(internal_value, int):
                     odxraise()

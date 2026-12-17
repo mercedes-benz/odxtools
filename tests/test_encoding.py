@@ -34,6 +34,7 @@ from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
 from odxtools.odxtypes import DataType, ParameterValueDict
 from odxtools.parameters.codedconstparameter import CodedConstParameter
 from odxtools.parameters.lengthkeyparameter import LengthKeyParameter
+from odxtools.parameters.matchingrequestparameter import MatchingRequestParameter
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
 from odxtools.parameters.parameter import Parameter
 from odxtools.parameters.systemparameter import SystemParameter
@@ -1583,6 +1584,51 @@ class TestEncodeRequest(unittest.TestCase):
             used_mask=b"\xff")
         self.assertEqual(encode_state.coded_message.hex(), "14")
         self.assertEqual(encode_state.used_mask.hex(), "3c")
+
+    def test_encode_state_and_prefix_accept_bytearray(self) -> None:
+        encode_state = EncodeState(triggering_request=bytearray(b"\xba\x12"))
+        encode_state.emplace_bytes(bytearray(b"\x12\x34"), obj_used_mask=bytearray(b"\xff\x0f"))
+        self.assertEqual(encode_state.coded_message, bytearray(b"\x12\x04"))
+        self.assertEqual(encode_state.used_mask, bytearray(b"\xff\x0f"))
+
+        masked_state = EncodeState(cursor_bit_position=2)
+        masked_state.emplace_atomic_value(
+            internal_value=0x5,
+            bit_length=4,
+            base_data_type=DataType.A_UINT32,
+            base_type_encoding=None,
+            is_highlow_byte_order=True,
+            used_mask=bytearray(b"\xff"))
+        self.assertEqual(masked_state.coded_message.hex(), "14")
+        self.assertEqual(masked_state.used_mask.hex(), "3c")
+
+        req = Request(
+            odx_id=OdxLinkId("req.bytearray_prefix", doc_frags),
+            short_name="req_bytearray_prefix",
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="sid",
+                    diag_coded_type=StandardLengthType(
+                        base_data_type=DataType.A_UINT32, bit_length=8),
+                    coded_value_raw="0x22",
+                    byte_position=0)
+            ]))
+        resp = Response(
+            odx_id=OdxLinkId("resp.bytearray_prefix", doc_frags),
+            short_name="resp_bytearray_prefix",
+            response_type=ResponseType.POSITIVE,
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="sid",
+                    diag_coded_type=StandardLengthType(
+                        base_data_type=DataType.A_UINT32, bit_length=8),
+                    coded_value_raw="0x62",
+                    byte_position=0),
+                MatchingRequestParameter(
+                    short_name="did", request_byte_position=1, byte_length=2, byte_position=1),
+            ]))
+        self.assertEqual(req.coded_const_prefix(bytearray(b"\x22")), bytearray(b"\x22"))
+        self.assertEqual(resp.coded_const_prefix(bytearray(b"\x22\xf1\x90")), bytearray(b"\x62\xf1\x90"))
 
 
 if __name__ == "__main__":

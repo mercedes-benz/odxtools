@@ -149,6 +149,15 @@ class TestCommandLineTools(unittest.TestCase):
             # browse can only be run interactively
             browse.run(browse_args)
 
+    def test_cli_bytearray_helpers(self) -> None:
+        self.assertEqual(decode.get_display_value(bytearray(b"\x01\x02")), "01 02")
+        self.assertEqual(find.get_display_value(bytearray(b"\xab\xcd")), "ab cd")
+
+        from odxtools.loadfile import load_pdx_file
+
+        odxdb = load_pdx_file("./examples/somersault.pdx")
+        decode.print_summary(odxdb, data=bytearray(b"\x3e\x00"), decode=True)
+
 
 if __name__ == "__main__":
     unittest.main()

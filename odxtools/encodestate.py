@@ -37,7 +37,7 @@ class EncodeState:
     cursor_bit_position: int = 0
 
     #: If encoding a response: request that triggered the response
-    triggering_request: bytes | None = None
+    triggering_request: bytes | bytearray | None = None
 
     #: Mapping from the short name of a length-key parameter to bit
     #: lengths (specified by LengthKeyParameter)
@@ -93,7 +93,7 @@ class EncodeState:
         base_data_type: DataType,
         base_type_encoding: Encoding | None,
         is_highlow_byte_order: bool,
-        used_mask: bytes | None,
+        used_mask: bytes | bytearray | None,
         check_signed_range: bool = True,
     ) -> None:
         """Convert the internal_value to bytes and emplace this into the PDU
@@ -342,9 +342,9 @@ class EncodeState:
         self.emplace_bytes(coded, obj_used_mask=used_mask_raw)
 
     def emplace_bytes(self,
-                      new_data: bytes,
+                      new_data: bytes | bytearray,
                       obj_name: str | None = None,
-                      obj_used_mask: bytes | None = None) -> None:
+                      obj_used_mask: bytes | bytearray | None = None) -> None:
         if self.cursor_bit_position != 0:
             odxraise("EncodeState.emplace_bytes can only be called "
                      "for a bit position of 0!", RuntimeError)

@@ -15,7 +15,7 @@ _odxtools_tool_name_ = "decode"
 
 
 def get_display_value(v: ParameterValue) -> str:
-    if isinstance(v, bytes):
+    if isinstance(v, (bytes, bytearray)):
         return v.hex(" ")
     elif isinstance(v, int):
         return f"{v} (0x{v:x})"
@@ -26,7 +26,7 @@ def get_display_value(v: ParameterValue) -> str:
 def print_summary(
     odxdb: Database,
     ecu_variants: list[str] | None = None,
-    data: bytes = b'',
+    data: bytes | bytearray = b'',
     decode: bool = False,
 ) -> None:
     ecu_names = ecu_variants if ecu_variants else [ecu.short_name for ecu in odxdb.ecus]

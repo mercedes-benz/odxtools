@@ -28,7 +28,7 @@ ecu_rx_id = None
 ecu_tx_id = None
 
 
-def handle_telegram(telegram_id: int, payload: bytes) -> None:
+def handle_telegram(telegram_id: int, payload: bytes | bytearray) -> None:
     global odx_diag_layer
     global last_request
 

@@ -141,7 +141,8 @@ def negative_response_id(service_id: int) -> int:
     return NegativeResponseId
 
 
-def is_response_pending(telegram_payload: bytes, request_sid: int | None = None) -> bool:
+def is_response_pending(telegram_payload: bytes | bytearray,
+                        request_sid: int | None = None) -> bool:
     # "response pending" responses exhibit at least three bytes
     if len(telegram_payload) < 3:
         return False

@@ -17,7 +17,7 @@ from .exceptions import odxraise
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId
-from .odxtypes import ParameterValue, ParameterValueDict
+from .odxtypes import BytesTypes, ParameterValue, ParameterValueDict
 from .parameters.createanyparameter import create_any_parameter_from_et
 from .parameters.parameter import Parameter
 from .snrefcontext import SnRefContext
@@ -110,7 +110,7 @@ class Response(IdentifiableElement):
         context.parameters = None
 
     def encode(self,
-               coded_request: bytes | bytearray | None = None,
+               coded_request: BytesTypes | None = None,
                **kwargs: ParameterValue) -> bytearray:
         encode_state = EncodeState(
             triggering_request=bytes(coded_request) if coded_request is not None else None,
@@ -155,5 +155,5 @@ class Response(IdentifiableElement):
 
         print(parameter_info(self.free_parameters), end="")
 
-    def coded_const_prefix(self, request_prefix: bytes = b'') -> bytearray:
+    def coded_const_prefix(self, request_prefix: bytes | bytearray = b'') -> bytearray:
         return composite_codec_get_coded_const_prefix(self, request_prefix)
