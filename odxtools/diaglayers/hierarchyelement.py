@@ -641,7 +641,10 @@ class HierarchyElement(DiagLayer):
         # determine the set of applicable communication parameters
         cps = [cp for cp in self.comparam_refs if cp.short_name == cp_short_name]
         if protocol_name is not None:
-            cps = [cp for cp in cps if cp.protocol_snref in (None, protocol_name)]
+            # a communication parameter which specifies the protocol
+            # takes precedence over the ones which apply to any protocol
+            cps = [cp for cp in cps if cp.protocol_snref == protocol_name
+                  ] or [cp for cp in cps if cp.protocol_snref is None]
 
         if len(cps) > 1:
             warnings.warn(
