@@ -169,16 +169,12 @@ class DtcDop(DopBase):
         if not isinstance(internal_trouble_code, int):
             odxraise()
 
-        found = False
-        for dtc in self.dtcs:
-            if internal_trouble_code == dtc.trouble_code:
-                found = True
-                break
-
-        if not found:
+        # the trouble codes of the DTCs are physical values, i.e., they
+        # are the result of decoding (see decode_from_pdu())
+        if not any(trouble_code == dtc.trouble_code for dtc in self.dtcs):
             odxraise(
                 f"Unknown diagnostic trouble code {physical_value!r} "
-                f"(0x{internal_trouble_code:06x}) specified", EncodeError)
+                f"(0x{trouble_code:06x}) specified", EncodeError)
 
         self.diag_coded_type.encode_into_pdu(internal_trouble_code, encode_state)
 
