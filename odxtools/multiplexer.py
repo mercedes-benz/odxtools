@@ -134,6 +134,28 @@ class Multiplexer(ComplexDop):
             f"of multiplexer '{self.short_name}'", EncodeError)
         return candidates[0]
 
+    def _get_default_case_key(self) -> AtomicOdxType:
+        """Return a value of the switch key which selects the default case
+
+        i.e., a value that is not selected by any of the regular cases.
+        """
+        candidates: list[int] = [0]
+        for case in self.cases:
+            for limit in (case.lower_limit, case.upper_limit):
+                if isinstance(limit.value, int):
+                    candidates += [limit.value, limit.value + 1, limit.value - 1]
+
+        # negative keys are tried last because the switch key is
+        # usually unsigned
+        for candidate in sorted(candidates, key=lambda x: x < 0):
+            if not any(case.applies(candidate) for case in self.cases):
+                return candidate
+
+        odxraise(
+            f"No value of the switch key selects the default case "
+            f"of multiplexer '{self.short_name}'", EncodeError)
+        return 0
+
     @override
     def encode_into_pdu(self, physical_value: ParameterValue, encode_state: EncodeState) -> None:
 
@@ -170,7 +192,7 @@ class Multiplexer(ComplexDop):
             if isinstance(mux_case, MultiplexerCase):
                 key_value = self._get_case_key(mux_case)
             else:
-                key_value = 0
+                key_value = self._get_default_case_key()
         elif isinstance(case_spec, int):
             applicable_cases = []
             for x in self.cases:
@@ -193,7 +215,7 @@ class Multiplexer(ComplexDop):
             if self.default_case is None:
                 raise EncodeError(f"Multiplexer {self.short_name} does not define a default case")
             mux_case = self.default_case
-            key_value = 0
+            key_value = self._get_default_case_key()
         else:
             raise EncodeError(f"Illegal case specification '{case_spec}' for "
                               f"multiplexer {self.short_name}")
