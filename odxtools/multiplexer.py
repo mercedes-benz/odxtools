@@ -6,9 +6,10 @@ from xml.etree import ElementTree
 from typing_extensions import override
 
 from .complexdop import ComplexDop
+from .compumethods.intervaltype import IntervalType
 from .decodestate import DecodeState
 from .encodestate import EncodeState
-from .exceptions import DecodeError, EncodeError, odxassert, odxraise, odxrequire
+from .exceptions import DecodeError, EncodeError, OdxError, odxassert, odxraise, odxrequire
 from .multiplexercase import MultiplexerCase
 from .multiplexerdefaultcase import MultiplexerDefaultCase
 from .multiplexerswitchkey import MultiplexerSwitchKey
@@ -134,6 +135,42 @@ class Multiplexer(ComplexDop):
             f"of multiplexer '{self.short_name}'", EncodeError)
         return candidates[0]
 
+    def _get_default_case_key(self) -> AtomicOdxType:
+        """Return a value of the switch key which selects the default case
+
+        In ODX, the default case does not specify a value for the
+        switch key. At the same time, a valid key must be encoded into
+        the PDU. Thus, this returns a value that can be encoded by the
+        DOP of the switch key and that is not selected by any of the
+        regular cases.
+        """
+        candidates = {0}
+        for case in self.cases:
+            for limit in (case.lower_limit, case.upper_limit):
+                if limit.interval_type != IntervalType.INFINITE and isinstance(limit.value, int):
+                    candidates.update((limit.value - 1, limit.value, limit.value + 1))
+
+        # prefer small non-negative keys because the switch key is
+        # usually unsigned
+        for candidate in sorted(candidates, key=lambda x: (x < 0, abs(x))):
+            if any(case.applies(candidate) for case in self.cases):
+                continue
+
+            # check that the key can be encoded, i.e., that it is
+            # compatible with the bit length, signedness and compu
+            # method of the switch key's DOP
+            try:
+                self.switch_key.dop.encode_into_pdu(candidate, EncodeState())
+            except OdxError:
+                continue
+
+            return candidate
+
+        odxraise(
+            f"No value of the switch key selects the default case "
+            f"of multiplexer '{self.short_name}'", EncodeError)
+        return 0
+
     @override
     def encode_into_pdu(self, physical_value: ParameterValue, encode_state: EncodeState) -> None:
 
@@ -170,7 +207,7 @@ class Multiplexer(ComplexDop):
             if isinstance(mux_case, MultiplexerCase):
                 key_value = self._get_case_key(mux_case)
             else:
-                key_value = 0
+                key_value = self._get_default_case_key()
         elif isinstance(case_spec, int):
             applicable_cases = []
             for x in self.cases:
@@ -193,7 +230,7 @@ class Multiplexer(ComplexDop):
             if self.default_case is None:
                 raise EncodeError(f"Multiplexer {self.short_name} does not define a default case")
             mux_case = self.default_case
-            key_value = 0
+            key_value = self._get_default_case_key()
         else:
             raise EncodeError(f"Illegal case specification '{case_spec}' for "
                               f"multiplexer {self.short_name}")
