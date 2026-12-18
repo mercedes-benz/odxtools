@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import unittest
+from dataclasses import replace
 from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -502,6 +503,29 @@ class TestNavigation(unittest.TestCase):
         # reserved for swots...)
         with self.assertRaises(AttributeError):
             odxdb.ecus.somersault_lazy.services.do_backward_flips  # noqa: B018
+
+
+class TestCommunicationParameters(unittest.TestCase):
+
+    def test_protocol_specific_comparam_takes_precedence(self) -> None:
+        # use a private database since the layers get modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        protocol = db.protocols.somersault_protocol
+        ecu = db.ecu_variants.somersault_lazy
+
+        # the protocol layer (a parent of the ECU) specifies the
+        # baudrate for any protocol, ...
+        protocol_cps = protocol.hierarchy_element_raw.comparam_refs
+        idx = [cp.short_name for cp in protocol_cps].index("CP_Baudrate")
+        specific = protocol_cps[idx]
+        protocol_cps[idx] = replace(specific, value="250000", protocol_snref=None)
+
+        # ... while the ECU specifies it for the somersault protocol
+        ecu.hierarchy_element_raw.comparam_refs.append(specific)
+        db.refresh()
+
+        self.assertEqual(ecu.get_can_baudrate("somersault_protocol"), 500000)
+        self.assertEqual(ecu.get_can_baudrate("other_protocol"), 250000)
 
 
 class TestWritePdx(unittest.TestCase):
