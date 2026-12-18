@@ -6,9 +6,10 @@ from xml.etree import ElementTree
 from typing_extensions import override
 
 from .complexdop import ComplexDop
+from .compumethods.intervaltype import IntervalType
 from .decodestate import DecodeState
 from .encodestate import EncodeState
-from .exceptions import DecodeError, EncodeError, odxassert, odxraise, odxrequire
+from .exceptions import DecodeError, EncodeError, OdxError, odxassert, odxraise, odxrequire
 from .multiplexercase import MultiplexerCase
 from .multiplexerdefaultcase import MultiplexerDefaultCase
 from .multiplexerswitchkey import MultiplexerSwitchKey
@@ -137,19 +138,33 @@ class Multiplexer(ComplexDop):
     def _get_default_case_key(self) -> AtomicOdxType:
         """Return a value of the switch key which selects the default case
 
-        i.e., a value that is not selected by any of the regular cases.
+        In ODX, the default case does not specify a value for the
+        switch key. At the same time, a valid key must be encoded into
+        the PDU. Thus, this returns a value that can be encoded by the
+        DOP of the switch key and that is not selected by any of the
+        regular cases.
         """
-        candidates: list[int] = [0]
+        candidates = {0}
         for case in self.cases:
             for limit in (case.lower_limit, case.upper_limit):
-                if isinstance(limit.value, int):
-                    candidates += [limit.value, limit.value + 1, limit.value - 1]
+                if limit.interval_type != IntervalType.INFINITE and isinstance(limit.value, int):
+                    candidates.update((limit.value - 1, limit.value, limit.value + 1))
 
-        # negative keys are tried last because the switch key is
+        # prefer small non-negative keys because the switch key is
         # usually unsigned
-        for candidate in sorted(candidates, key=lambda x: x < 0):
-            if not any(case.applies(candidate) for case in self.cases):
-                return candidate
+        for candidate in sorted(candidates, key=lambda x: (x < 0, abs(x))):
+            if any(case.applies(candidate) for case in self.cases):
+                continue
+
+            # check that the key can be encoded, i.e., that it is
+            # compatible with the bit length, signedness and compu
+            # method of the switch key's DOP
+            try:
+                self.switch_key.dop.encode_into_pdu(candidate, EncodeState())
+            except OdxError:
+                continue
+
+            return candidate
 
         odxraise(
             f"No value of the switch key selects the default case "
