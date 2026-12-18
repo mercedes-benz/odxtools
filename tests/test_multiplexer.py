@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import unittest
+from typing import Any
 
 from odxtools.compumethods.intervaltype import IntervalType
 from odxtools.compumethods.limit import Limit
@@ -84,6 +85,12 @@ class TestMultiplexerLimits(unittest.TestCase):
         self.assertEqual(self._encode(("mid", {})), bytes([10]))
         self.assertEqual(self._encode(("high", {})), bytes([101]))
         self.assertEqual(self._decode(101), ("high", {}))
+
+    def test_encode_default_case(self) -> None:
+        # the key of the default case must not be selected by a regular case
+        values: list[Any] = [("other", {}), (None, {})]
+        for value in values:
+            self.assertEqual(self._decode(self._encode(value)[0]), ("other", {}))
 
 
 if __name__ == "__main__":
