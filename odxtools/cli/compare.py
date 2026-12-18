@@ -1855,22 +1855,72 @@ class Comparison:
         )
         return result
 
-    def compare_folder(self, folder: Path) -> list[tuple[Path, Path, SpecsChangesVariants | None]]:
+    def compare_folder(
+        self, folder: Path
+    ) -> list[tuple[Path, Path, SpecsChangesVariants | None, dict[str, int]]]:
         """
-        Compare all PDX files in a folder pairwise.
+        Compare all PDX files in a folder pairwise, in alphabetical order.
 
-        Args:
-            folder: Folder containing PDX files.
+        Each file is compared with the next one. The service counts are taken
+        from the newer file, one entry per ECU variant.
 
         Returns:
-            List of tuples with (old_path, new_path, changes).
+            List of tuples with (older_path, newer_path, changes, total_services).
         """
         pattern = "**/*.pdx" if self.recursive else "*.pdx"
         pdx_files = sorted(folder.glob(pattern), key=lambda p: p.name)
-        results: list[tuple[Path, Path, SpecsChangesVariants | None]] = []
+        user_filter = set(self.diagnostic_layer_names)
+        results: list[tuple[Path, Path, SpecsChangesVariants | None, dict[str, int]]] = []
         for previous, current in zip(pdx_files, pdx_files[1:], strict=False):
-            results.append((previous, current, self.compare_database_files(current, previous)))
+            database_new = load_file(str(current))
+            database_old = load_file(str(previous))
+            layer_names = {
+                dl.short_name for db in (database_new, database_old) for dl in db.diag_layers
+            }
+            if user_filter:
+                layer_names = layer_names.intersection(user_filter)
+            changes = self.engine.compare_databases(
+                database_new, database_old, layer_filter=layer_names)
+            total_services = {dl.short_name: len(dl.services) for dl in database_new.diag_layers}
+            results.append((previous, current, changes, total_services))
         return results
+
+    def folder_report(self, folder: Path) -> dict[str, Any]:
+        pairs: list[dict[str, Any]] = []
+        for older, newer, changes, total_services in self.compare_folder(folder):
+            data = changes if changes is not None else SpecsChangesVariants()
+            pairs.append({
+                "older": older.name,
+                "newer": newer.name,
+                "changes": data.to_dict(),
+                "total_services": total_services,
+            })
+        return {"folder": str(folder), "pairs": pairs}
+
+    def export_folder_report(self, report: dict[str, Any], target: str | None, fmt: str) -> Path:
+        destination = Path(target) if target else Path.cwd() / "compare-report.json"
+        if fmt == "yaml":
+            if yaml is None:
+                raise ValueError("PyYAML is required for YAML output. Install the compare-tool extra.")
+            destination.write_text(yaml.safe_dump(report, sort_keys=False), encoding="utf-8")
+        elif fmt == "csv":
+            with destination.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([
+                    "older", "newer", "new_services", "deleted_services", "changed_services"
+                ])
+                for pair in report["pairs"]:
+                    summary = pair["changes"]["summary"]
+                    writer.writerow([
+                        pair["older"],
+                        pair["newer"],
+                        summary["new_services"],
+                        summary["deleted_services"],
+                        summary["changed_services"],
+                    ])
+        else:
+            destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        return destination
 
     def export_report(self, data: SpecsChangesVariants, target: str | None, fmt: str) -> Path:
         exporter = ExporterFactory.get(fmt)
@@ -1894,13 +1944,15 @@ def add_subparser(subparsers: SubparsersList) -> None:
             "    odxtools compare ./path/to/database.pdx -v variant1 variant2",
             "  Comparison of two database versions:",
             "    odxtools compare ./path/to/database.pdx -db ./path/to/old-database.pdx",
+            "  Comparison of every PDX file in a folder, in alphabetical order:",
+            "    odxtools compare --folder ./pdx-versions --output-format json",
             "  For more information use:",
             "    odxtools compare -h",
         ]),
         help="Compares two versions of diagnostic layers and/or databases with each other. Checks whether diagnostic services and their parameters have changed.",
         formatter_class=argparse.RawTextHelpFormatter,
     )
-    _parser_utils.add_pdx_argument(parser)
+    _parser_utils.add_pdx_argument(parser, is_optional=True)
 
     parser.add_argument(
         "-v",
@@ -1965,17 +2017,60 @@ def add_subparser(subparsers: SubparsersList) -> None:
         help="Enable comparison profiling for performance investigation.",
     )
 
-    # TODO: Folder comparison mode
-    # - Load all PDX files in a folder and sort alphabetically
-    # - Compare databases pairwise
-    # - Calculate metrics per ECU variant:
-    #   - Added services
-    #   - Changed services
-    #   - Removed services
-    #   - Total services
-    # - Optionally display metrics graphically
-    # Future enhancement: folder comparison mode
-    # TODO: implement compare_folder integration
+    parser.add_argument(
+        "--folder",
+        default=None,
+        metavar="FOLDER",
+        help="Compare all PDX files in a folder pairwise, in alphabetical order.",
+    )
+
+    parser.add_argument(
+        "--recursive",
+        action="store_true",
+        default=False,
+        help="With --folder, include PDX files in subfolders.",
+    )
+
+
+def _run_folder_comparison(task: Comparison, args: argparse.Namespace) -> None:
+    folder = Path(args.folder)
+    if not folder.is_dir():
+        rich_print(f"[red]Not a folder:[/red] {folder}")
+        sys.exit(1)
+
+    task.recursive = bool(args.recursive)
+    if args.variants:
+        task.diagnostic_layer_names = set(args.variants)
+
+    report = task.folder_report(folder)
+    if not report["pairs"]:
+        rich_print(f"Need at least two PDX files in [orange1]{folder}[/orange1].")
+        return
+
+    for pair in report["pairs"]:
+        summary = pair["changes"]["summary"]
+        rich_print()
+        rich_print(f"Changes in file [orange1]'{pair['newer']}'[/orange1]")
+        rich_print(f" (compared to [orange1]'{pair['older']}'[/orange1])")
+        rich_print(
+            "Services: "
+            f"{summary['new_services']} added, "
+            f"{summary['deleted_services']} removed, "
+            f"{summary['changed_services']} changed"
+        )
+
+    if args.output_format != "text" or args.output_file:
+        destination = task.export_folder_report(report, args.output_file, args.output_format)
+        rich_print(f"Report written to [green3]{destination}[/green3]")
+
+    for pair in report["pairs"]:
+        summary = pair["changes"]["summary"]
+        changed = (summary["new_services"] or summary["deleted_services"] or
+                   summary["changed_services"] or summary["renamed_services"] or
+                   summary["new_layers"] or summary["deleted_layers"] or summary["changed_layers"])
+        if task.fail_on_diff and changed:
+            sys.stderr.write("Differences detected, exiting with code 1\n")
+            sys.exit(1)
 
 
 def run(args: argparse.Namespace) -> None:
@@ -1989,11 +2084,11 @@ def run(args: argparse.Namespace) -> None:
         ("verbose", False),
         ("database", None),
         ("variants", None),
+        ("folder", None),
+        ("recursive", False),
     ]:
         if not hasattr(args, attr):
             setattr(args, attr, val)
-
-    pdx_file = args.pdx_file if isinstance(args.pdx_file, str) else args.pdx_file[0]
 
     try:
         task = Comparison(
@@ -2007,6 +2102,16 @@ def run(args: argparse.Namespace) -> None:
     except ValueError as exc:
         rich_print(str(exc))
         sys.exit(1)
+
+    if args.folder:
+        _run_folder_comparison(task, args)
+        return
+
+    if not args.pdx_file:
+        rich_print("Please specify a PDX file or --folder.")
+        sys.exit(1)
+
+    pdx_file = args.pdx_file if isinstance(args.pdx_file, str) else args.pdx_file[0]
 
     # comparison of specified databases
     if args.database:
