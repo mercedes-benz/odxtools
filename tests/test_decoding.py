@@ -147,6 +147,84 @@ class TestIdentifyingService(unittest.TestCase):
             }},
         )
 
+    def test_prefix_tree_matching_request_parameter(self) -> None:
+        # RoutineControl: the response echoes the sub-function and the
+        # routine ID of the request, but the latter is not constant
+        diag_coded_type = StandardLengthType(
+            base_data_type=DataType.A_UINT32,
+            bit_length=8,
+        )
+        req = Request(
+            odx_id=OdxLinkId("request_id", doc_frags),
+            short_name="request_sn",
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="SID",
+                    diag_coded_type=diag_coded_type,
+                    coded_value_raw=str(0x31),
+                    byte_position=0,
+                ),
+                CodedConstParameter(
+                    short_name="sub_function",
+                    diag_coded_type=diag_coded_type,
+                    coded_value_raw=str(0x01),
+                    byte_position=1,
+                ),
+            ]),
+        )
+        resp = Response(
+            odx_id=OdxLinkId("response_id", doc_frags),
+            short_name="response_sn",
+            response_type=ResponseType.POSITIVE,
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="SID",
+                    diag_coded_type=diag_coded_type,
+                    coded_value_raw=str(0x71),
+                    byte_position=0,
+                ),
+                MatchingRequestParameter(
+                    short_name="echo",
+                    request_byte_position=1,
+                    byte_length=3,
+                    byte_position=1,
+                ),
+            ]),
+        )
+        service = DiagService(
+            odx_id=OdxLinkId("service_id", doc_frags),
+            short_name="service_sn",
+            request_ref=OdxLinkRef.from_id(req.odx_id),
+            pos_response_refs=[OdxLinkRef.from_id(resp.odx_id)],
+        )
+        diag_layer = BaseVariant(
+            diag_layer_raw=BaseVariantRaw(
+                variant_type=DiagLayerType.BASE_VARIANT,
+                odx_id=OdxLinkId("dl_id", doc_frags),
+                short_name="dl_sn",
+                diag_comms_raw=[service],
+                requests=NamedItemList([req]),
+                positive_responses=NamedItemList([resp]),
+            ))
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(diag_layer._build_odxlinks())
+        diag_layer._resolve_odxlinks(odxlinks)
+        diag_layer._finalize_init(Database(), odxlinks)
+
+        self.assertEqual(
+            diag_layer._prefix_tree,
+            {
+                0x31: {
+                    0x01: {
+                        -1: [service]
+                    }
+                },
+                0x71: {
+                    -1: [service]
+                }
+            },
+        )
+
 
 class TestDecoding(unittest.TestCase):
 
