@@ -165,9 +165,6 @@ class DtcDop(DopBase):
 
         if not isinstance(trouble_code, int):
             odxraise()
-        internal_trouble_code = self.compu_method.convert_physical_to_internal(trouble_code)
-        if not isinstance(internal_trouble_code, int):
-            odxraise()
 
         # the trouble codes of the DTCs are physical values, i.e., they
         # are the result of decoding (see decode_from_pdu())
@@ -175,6 +172,10 @@ class DtcDop(DopBase):
             odxraise(
                 f"Unknown diagnostic trouble code {physical_value!r} "
                 f"(0x{trouble_code:06x}) specified", EncodeError)
+
+        internal_trouble_code = self.compu_method.convert_physical_to_internal(trouble_code)
+        if not isinstance(internal_trouble_code, int):
+            odxraise()
 
         self.diag_coded_type.encode_into_pdu(internal_trouble_code, encode_state)
 

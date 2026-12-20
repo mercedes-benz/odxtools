@@ -7,6 +7,8 @@ from odxtools.compumethods.compuinternaltophys import CompuInternalToPhys
 from odxtools.compumethods.compurationalcoeffs import CompuRationalCoeffs
 from odxtools.compumethods.compuscale import CompuScale
 from odxtools.compumethods.identicalcompumethod import IdenticalCompuMethod
+from odxtools.compumethods.intervaltype import IntervalType
+from odxtools.compumethods.limit import Limit
 from odxtools.compumethods.linearcompumethod import LinearCompuMethod
 from odxtools.database import Database
 from odxtools.dataobjectproperty import DataObjectProperty
@@ -24,7 +26,7 @@ from odxtools.dynamicendmarkerfield import DynamicEndmarkerField
 from odxtools.dynamiclengthfield import DynamicLengthField
 from odxtools.dynenddopref import DynEndDopRef
 from odxtools.endofpdufield import EndOfPduField
-from odxtools.exceptions import DecodeError, DecodeMismatch
+from odxtools.exceptions import DecodeError, DecodeMismatch, EncodeError
 from odxtools.message import Message
 from odxtools.minmaxlengthtype import MinMaxLengthType
 from odxtools.nameditemlist import NamedItemList
@@ -1319,6 +1321,14 @@ class TestDecoding(unittest.TestCase):
             category=CompuCategory.LINEAR,
             compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
                 CompuScale(
+                    lower_limit=Limit(
+                        value_raw="0",
+                        value_type=DataType.A_UINT32,
+                        interval_type=IntervalType.CLOSED),
+                    upper_limit=Limit(
+                        value_raw="255",
+                        value_type=DataType.A_UINT32,
+                        interval_type=IntervalType.CLOSED),
                     compu_rational_coeffs=CompuRationalCoeffs(
                         value_type=DataType.A_INT32,
                         numerators=[0x100, 1],
@@ -1377,6 +1387,23 @@ class TestDecoding(unittest.TestCase):
 
         actual_coded_message = pos_response.encode(coded_request=None, **expected_param_dict)
         self.assertEqual(actual_coded_message, expected_coded_message)
+
+        # the DTC can also be specified by its (physical) trouble code
+        # or by its short name
+        for dtc_value in (0x134, "P134_sn"):
+            self.assertEqual(
+                pos_response.encode(coded_request=None, SID=0x12, DTC_Param=dtc_value),
+                expected_coded_message)
+
+        # the coded value is not a valid physical trouble code
+        with self.assertRaises(EncodeError):
+            pos_response.encode(coded_request=None, SID=0x12, DTC_Param=0x34)
+
+        # unknown trouble codes yield an EncodeError, even if they are
+        # outside of the domain of the compu method
+        with self.assertRaises(EncodeError) as cm:
+            pos_response.encode(coded_request=None, SID=0x12, DTC_Param=0x50)
+        self.assertIn("Unknown diagnostic trouble code", str(cm.exception))
 
 
 class TestDecodingAndEncoding(unittest.TestCase):
