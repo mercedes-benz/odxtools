@@ -7,6 +7,8 @@ from odxtools.compumethods.compuinternaltophys import CompuInternalToPhys
 from odxtools.compumethods.compurationalcoeffs import CompuRationalCoeffs
 from odxtools.compumethods.compuscale import CompuScale
 from odxtools.compumethods.identicalcompumethod import IdenticalCompuMethod
+from odxtools.compumethods.intervaltype import IntervalType
+from odxtools.compumethods.limit import Limit
 from odxtools.compumethods.linearcompumethod import LinearCompuMethod
 from odxtools.database import Database
 from odxtools.dataobjectproperty import DataObjectProperty
@@ -24,7 +26,7 @@ from odxtools.dynamicendmarkerfield import DynamicEndmarkerField
 from odxtools.dynamiclengthfield import DynamicLengthField
 from odxtools.dynenddopref import DynEndDopRef
 from odxtools.endofpdufield import EndOfPduField
-from odxtools.exceptions import DecodeError, DecodeMismatch
+from odxtools.exceptions import DecodeError, DecodeMismatch, EncodeError
 from odxtools.message import Message
 from odxtools.minmaxlengthtype import MinMaxLengthType
 from odxtools.nameditemlist import NamedItemList
@@ -1307,6 +1309,101 @@ class TestDecoding(unittest.TestCase):
 
         actual_coded_message = pos_response.encode(coded_request=None, **expected_param_dict)
         self.assertEqual(actual_coded_message, expected_coded_message)
+
+    def test_code_dtc_with_compu_method(self) -> None:
+        odxlinks = OdxLinkDatabase()
+        diag_coded_type = StandardLengthType(
+            base_data_type=DataType.A_UINT32,
+            bit_length=8,
+        )
+        # physical trouble code = internal value + 0x100
+        compu_method = LinearCompuMethod(
+            category=CompuCategory.LINEAR,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                CompuScale(
+                    lower_limit=Limit(
+                        value_raw="0",
+                        value_type=DataType.A_UINT32,
+                        interval_type=IntervalType.CLOSED),
+                    upper_limit=Limit(
+                        value_raw="255",
+                        value_type=DataType.A_UINT32,
+                        interval_type=IntervalType.CLOSED),
+                    compu_rational_coeffs=CompuRationalCoeffs(
+                        value_type=DataType.A_INT32,
+                        numerators=[0x100, 1],
+                        denominators=[1],
+                    ),
+                    domain_type=DataType.A_INT32,
+                    range_type=DataType.A_INT32,
+                ),
+            ]),
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_UINT32)
+
+        dtc = DiagnosticTroubleCode(
+            odx_id=OdxLinkId("dtcID", doc_frags),
+            short_name="P134_sn",
+            trouble_code=0x134,
+            text=Text.from_string("Error encountered"),
+            display_trouble_code="P134",
+        )
+        dop = DtcDop(
+            odx_id=OdxLinkId("dtc.dop.odx_id", doc_frags),
+            short_name="dtc_dop_sn",
+            diag_coded_type=diag_coded_type,
+            physical_type=PhysicalType(base_data_type=DataType.A_UINT32),
+            compu_method=compu_method,
+            dtcs_raw=[dtc],
+        )
+        odxlinks.update(dop._build_odxlinks())
+        resp_param1 = CodedConstParameter(
+            short_name="SID",
+            diag_coded_type=diag_coded_type,
+            coded_value_raw=str(0x12),
+            byte_position=0,
+        )
+        resp_param2 = ValueParameter(
+            short_name="DTC_Param",
+            dop_ref=OdxLinkRef.from_id(dop.odx_id),
+            byte_position=1,
+        )
+        pos_response = Response(
+            odx_id=OdxLinkId("pos_response_id", doc_frags),
+            short_name="pos_response_sn",
+            parameters=NamedItemList([resp_param1, resp_param2]),
+            response_type=ResponseType.POSITIVE,
+        )
+        odxlinks.update(pos_response._build_odxlinks())
+
+        dop._resolve_odxlinks(odxlinks)
+        pos_response._resolve_odxlinks(odxlinks)
+
+        expected_coded_message = bytes([0x12, 0x34])
+        expected_param_dict: ParameterValueDict = {"SID": 0x12, "DTC_Param": dtc}
+
+        actual_param_dict = pos_response.decode(expected_coded_message)
+        self.assertEqual(actual_param_dict, expected_param_dict)
+
+        actual_coded_message = pos_response.encode(coded_request=None, **expected_param_dict)
+        self.assertEqual(actual_coded_message, expected_coded_message)
+
+        # the DTC can also be specified by its (physical) trouble code
+        # or by its short name
+        for dtc_value in (0x134, "P134_sn"):
+            self.assertEqual(
+                pos_response.encode(coded_request=None, SID=0x12, DTC_Param=dtc_value),
+                expected_coded_message)
+
+        # the coded value is not a valid physical trouble code
+        with self.assertRaises(EncodeError):
+            pos_response.encode(coded_request=None, SID=0x12, DTC_Param=0x34)
+
+        # unknown trouble codes yield an EncodeError, even if they are
+        # outside of the domain of the compu method
+        with self.assertRaises(EncodeError) as cm:
+            pos_response.encode(coded_request=None, SID=0x12, DTC_Param=0x50)
+        self.assertIn("Unknown diagnostic trouble code", str(cm.exception))
 
 
 class TestDecodingAndEncoding(unittest.TestCase):
