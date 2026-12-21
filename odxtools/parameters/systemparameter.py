@@ -70,8 +70,10 @@ class SystemParameter(ParameterWithDOP):
             elif self.sysparam == "HOUR":
                 physical_value = now.hour
             elif self.sysparam == "TIMEZONE":
+                # note that timedelta.seconds is never negative, i.e.,
+                # it cannot be used for time zones west of UTC
                 if (utc_offset := now.astimezone().utcoffset()) is not None:
-                    physical_value = utc_offset.seconds // 60
+                    physical_value = int(utc_offset.total_seconds()) // 60
                 else:
                     physical_value = 0
             elif self.sysparam == "DAY":
