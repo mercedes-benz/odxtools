@@ -65,7 +65,11 @@ class Database:
             pdx_zip = pdx_file
         else:
             pdx_zip = ZipFile(pdx_file)
-        for zip_member in pdx_zip.namelist():
+        for zip_info in pdx_zip.infolist():
+            if zip_info.is_dir() or zip_info.filename.endswith("\\"):
+                continue
+
+            zip_member = zip_info.filename
             # The name of ODX files can end with .odx, .odx-d,
             # .odx-c, .odx-cs, .odx-e, .odx-f, .odx-fd, .odx-m,
             # .odx-v .  We could test for all that, or just make
