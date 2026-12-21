@@ -52,9 +52,7 @@ class DiagnosticTroubleCode(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result: dict[OdxLinkId, Any] = {}
-
-        result[self.odx_id] = self
+        result = super()._build_odxlinks()
 
         for sdg in self.sdgs:
             result.update(sdg._build_odxlinks())

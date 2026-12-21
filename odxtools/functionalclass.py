@@ -29,7 +29,7 @@ class FunctionalClass(IdentifiableElement):
         return FunctionalClass(admin_data=admin_data, **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return {self.odx_id: self}
+        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

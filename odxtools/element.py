@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 from xml.etree import ElementTree
 
 from .description import Description
@@ -38,3 +39,12 @@ class IdentifiableElement(NamedElement):
         oid = et_element.get("OID")
 
         return IdentifiableElement(**kwargs, odx_id=odx_id, oid=oid)
+
+    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
+        """Return the mapping from ODXLINK ids to the objects which they identify
+
+        Derived classes which contain further identifiable objects
+        ought to extend the result of this method instead of
+        registering their own id themselves.
+        """
+        return {self.odx_id: self}

@@ -56,7 +56,7 @@ class Checksum(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         return odxlinks
 

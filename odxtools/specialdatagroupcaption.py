@@ -21,11 +21,7 @@ class SpecialDataGroupCaption(IdentifiableElement):
         return SpecialDataGroupCaption(**kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result = {self.odx_id: self}
-
-        result[self.odx_id] = self
-
-        return result
+        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

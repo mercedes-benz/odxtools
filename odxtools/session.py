@@ -57,7 +57,7 @@ class Session(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         for ei in self.expected_idents:
             odxlinks.update(ei._build_odxlinks())

@@ -54,7 +54,7 @@ class StateChart(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         for strans in self.state_transitions:
             odxlinks.update(strans._build_odxlinks())
