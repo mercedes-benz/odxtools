@@ -13,12 +13,23 @@ import jinja2
 import odxtools
 
 from .database import Database
+from .exceptions import OdxError
 from .odxlink import DocType, OdxDocFragment, OdxLinkRef
 from .odxtypes import bool_to_odxstr
 
 
 def jinja2_odxraise_helper(msg: str) -> None:
     raise Exception(msg)
+
+
+def _auxiliary_member_name(output_file_name: str) -> str:
+    zf_name = output_file_name.replace("\\", "/").rsplit("/", 1)[-1]
+    # Reject empty names (e.g. trailing separators), relative directory segments,
+    # Windows drive-relative paths (":"), and non-printable characters.
+    if not zf_name or zf_name in {".", ".."} or ":" in zf_name or not zf_name.isprintable():
+        raise OdxError(f"Invalid PDX auxiliary member name {output_file_name!r}")
+
+    return zf_name
 
 
 def make_xml_attrib(attrib_name: str, attrib_val: Any | None) -> str:
@@ -132,23 +143,23 @@ def write_pdx_file(
 
         # write the auxiliary files
         for output_file_name, data_file in database.auxiliary_files.items():
+            zf_name = _auxiliary_member_name(output_file_name)
             file_cdate = datetime.datetime.fromtimestamp(time.time())
             creation_date = file_cdate.strftime("%Y-%m-%dT%H:%M:%S")
 
             mime_type = None
-            if output_file_name.endswith(".odx-cs"):
+            if zf_name.endswith(".odx-cs"):
                 mime_type = "application/x-asam.odx.odx-cs"
-            elif output_file_name.endswith(".odx-d"):
+            elif zf_name.endswith(".odx-d"):
                 mime_type = "application/x-asam.odx.odx-d"
 
-            guessed_mime_type, guessed_encoding = mimetypes.guess_type(output_file_name)
+            guessed_mime_type, guessed_encoding = mimetypes.guess_type(zf_name)
             if mime_type is None:
                 if guessed_mime_type is not None:
                     mime_type = guessed_mime_type
                 else:
                     mime_type = "application/octet-stream"
 
-            zf_name = os.path.basename(output_file_name)
             with zf.open(zf_name, "w") as out_file:
                 file_index.append((zf_name, creation_date, mime_type))
                 out_file.write(data_file.read())

@@ -26,6 +26,9 @@ def test_is_short_name(val: str, expected: bool) -> None:
         (".abcdefgh", False),
         ("abc..defg", False),
         ("abc.defg.", False),
+        ("abc/def", False),
+        ("a/b/c", False),
+        ("abc\\def", False),
     ],
 )
 def test_is_short_name_path(val: str, expected: bool) -> None:

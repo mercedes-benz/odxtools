@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import dataclasses
+import io
 import os
 import tempfile
 import unittest
@@ -7,6 +8,8 @@ import zipfile
 from xml.etree import ElementTree
 
 import odxtools
+from odxtools.database import Database
+from odxtools.exceptions import OdxError
 from odxtools.odxlink import OdxLinkId, OdxLinkRef
 from odxtools.odxtypes import DataType
 from odxtools.paramlengthinfotype import ParamLengthInfoType
@@ -108,3 +111,81 @@ class TestWriteDiagCodedTypes(unittest.TestCase):
         assert request2 is not None
         params2 = request2.parameters
         self.assertIsInstance(params2.length_key, LengthKeyParameter)
+
+
+class TestWritePdxAuxiliaryFiles(unittest.TestCase):
+
+    def test_write_pdx_auxiliary_strips_cross_platform_separators(self) -> None:
+        db = Database()
+        db.add_auxiliary_file(r"flash\firmware.bin", io.BytesIO(b"fw"))
+        db.add_auxiliary_file(r"..\..\nested\payload.bin", io.BytesIO(b"abc"))
+        db.add_auxiliary_file("posix/sub/other.bin", io.BytesIO(b"def"))
+        db.add_auxiliary_file(r"C:\flash\win.bin", io.BytesIO(b"win"))
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "aux.pdx")
+            odxtools.write_pdx_file(out_pdx, db)
+
+            with zipfile.ZipFile(out_pdx) as zf:
+                names = set(zf.namelist())
+                self.assertIn("firmware.bin", names)
+                self.assertIn("payload.bin", names)
+                self.assertIn("other.bin", names)
+                self.assertIn("win.bin", names)
+                self.assertTrue(
+                    all("/" not in name and "\\" not in name and ".." not in name
+                        for name in names))
+
+                index_root = ElementTree.fromstring(zf.read("index.xml"))
+                indexed_files = {elem.text for elem in index_root.iter("FILE")}
+                self.assertTrue({"firmware.bin", "payload.bin", "other.bin",
+                                 "win.bin"}.issubset(indexed_files))
+
+    def test_write_pdx_rejects_invalid_auxiliary_member_name(self) -> None:
+        invalid_names = [
+            "",
+            ".",
+            "..",
+            "sub/..",
+            "docs/",
+            "docs\\",
+            "C:drive_relative.bin",
+            "bad\x00name.bin",
+        ]
+        for bad_name in invalid_names:
+            with self.subTest(bad_name=bad_name):
+                db = Database()
+                db.add_auxiliary_file(bad_name, io.BytesIO(b"abc"))
+
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    out_pdx = os.path.join(tmp_dir, "bad_aux.pdx")
+                    with self.assertRaises(OdxError):
+                        odxtools.write_pdx_file(out_pdx, db)
+
+    def test_round_trip_pdx_with_directory_entries(self) -> None:
+        src_buf = io.BytesIO()
+        with zipfile.ZipFile("./examples/somersault.pdx") as src, zipfile.ZipFile(src_buf,
+                                                                                  "w") as dst:
+            for info in src.infolist():
+                dst.writestr(info, src.read(info))
+            dst.writestr("docs/", b"")
+            dst.writestr("docs\\", b"")
+            dst.writestr("docs/readme.txt", b"hello")
+
+        db = Database()
+        db.add_pdx_file(src_buf)
+        db.refresh()
+
+        self.assertNotIn("docs/", db.auxiliary_files)
+        self.assertNotIn("docs\\", db.auxiliary_files)
+        self.assertIn("docs/readme.txt", db.auxiliary_files)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "out.pdx")
+            odxtools.write_pdx_file(out_pdx, db)
+
+            with zipfile.ZipFile(out_pdx) as zf:
+                names = set(zf.namelist())
+                self.assertIn("readme.txt", names)
+                self.assertNotIn("", names)
+                self.assertEqual(zf.read("readme.txt"), b"hello")
