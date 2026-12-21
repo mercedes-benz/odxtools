@@ -189,3 +189,56 @@ class TestWritePdxAuxiliaryFiles(unittest.TestCase):
                 self.assertIn("readme.txt", names)
                 self.assertNotIn("", names)
                 self.assertEqual(zf.read("readme.txt"), b"hello")
+
+
+class TestWritePdxDuplicateMembers(unittest.TestCase):
+
+    def test_write_pdx_rejects_duplicate_auxiliary_member_names(self) -> None:
+        db = Database()
+        db.add_auxiliary_file("dir1/payload.bin", io.BytesIO(b"first"))
+        db.add_auxiliary_file("dir2/payload.bin", io.BytesIO(b"second"))
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "dup.pdx")
+            with self.assertRaises(OdxError):
+                odxtools.write_pdx_file(out_pdx, db)
+
+    def test_write_pdx_rejects_cross_platform_duplicate_auxiliary_names(self) -> None:
+        db = Database()
+        db.add_auxiliary_file("dir1/payload.bin", io.BytesIO(b"first"))
+        db.add_auxiliary_file(r"dir2\payload.bin", io.BytesIO(b"second"))
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "dup_sep.pdx")
+            with self.assertRaises(OdxError):
+                odxtools.write_pdx_file(out_pdx, db)
+
+    def test_write_pdx_rejects_case_insensitive_duplicate_auxiliary_names(self) -> None:
+        db = Database()
+        db.add_auxiliary_file("dir1/Payload.bin", io.BytesIO(b"first"))
+        db.add_auxiliary_file("dir2/payload.bin", io.BytesIO(b"second"))
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "dup_case.pdx")
+            with self.assertRaises(OdxError):
+                odxtools.write_pdx_file(out_pdx, db)
+
+    def test_write_pdx_rejects_auxiliary_colliding_with_index_xml(self) -> None:
+        for aux_path in ("docs/index.xml", "docs/INDEX.XML"):
+            with self.subTest(aux_path=aux_path):
+                db = Database()
+                db.add_auxiliary_file(aux_path, io.BytesIO(b"not a catalog"))
+
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    out_pdx = os.path.join(tmp_dir, "dup_index.pdx")
+                    with self.assertRaises(OdxError):
+                        odxtools.write_pdx_file(out_pdx, db)
+
+    def test_write_pdx_rejects_auxiliary_colliding_with_odx_category(self) -> None:
+        db = odxtools.load_pdx_file("./examples/somersault.pdx")
+        db.add_auxiliary_file("extra/somersault.odx-d", io.BytesIO(b"collision"))
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "dup_category.pdx")
+            with self.assertRaises(OdxError):
+                odxtools.write_pdx_file(out_pdx, db)

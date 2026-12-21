@@ -93,6 +93,23 @@ def write_pdx_file(
     Write an internalized database to a PDX file.
     """
     file_index = []
+    written_members: set[str] = set()
+
+    def register_member(member_name: str) -> None:
+        """Ensure every PDX archive member has a unique, non-catalog name.
+
+        Names are compared case-insensitively because Database.add_pdx_file()
+        matches index.xml case-insensitively and Windows/macOS filesystems
+        treat case-only variants as the same path on extraction.
+        """
+        normalized = member_name.lower()
+        if normalized == "index.xml":
+            raise OdxError(
+                f"PDX archive member {member_name!r} conflicts with reserved catalog 'index.xml'")
+        if normalized in written_members:
+            raise OdxError(f"Duplicate PDX archive member name {member_name!r}")
+        written_members.add(normalized)
+
     with zipfile.ZipFile(output_file_name, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
 
         # write all files in the templates directory
@@ -135,6 +152,7 @@ def write_pdx_file(
                 template_file_stats = os.stat(in_file_name)
                 template_file_cdate = datetime.datetime.fromtimestamp(template_file_stats.st_ctime)
                 template_file_creation_date = template_file_cdate.strftime("%Y-%m-%dT%H:%M:%S")
+                register_member(template_file_name)
                 file_index.append(
                     (template_file_name, template_file_creation_date, template_file_mime_type))
                 with zf.open(template_file_name, "w") as out_file:
@@ -144,6 +162,7 @@ def write_pdx_file(
         # write the auxiliary files
         for output_file_name, data_file in database.auxiliary_files.items():
             zf_name = _auxiliary_member_name(output_file_name)
+            register_member(zf_name)
             file_cdate = datetime.datetime.fromtimestamp(time.time())
             creation_date = file_cdate.strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -189,6 +208,7 @@ def write_pdx_file(
 
             jinja_vars["flash"] = flash
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, flash_tpl.render(**jinja_vars))
@@ -205,6 +225,7 @@ def write_pdx_file(
             creation_date = file_cdate.strftime("%Y-%m-%dT%H:%M:%S")
             mime_type = "application/x-asam.odx.odx-d"
 
+            register_member(file_name)
             file_index.append((file_name, creation_date, mime_type))
             zf.writestr(file_name, dlc_tpl.render(**jinja_vars))
             del jinja_vars["dlc"]
@@ -219,6 +240,7 @@ def write_pdx_file(
 
             jinja_vars["multiple_ecu_job_spec"] = multiple_ecu_job_spec
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, multiple_ecu_jobs_spec_tpl.render(**jinja_vars))
@@ -234,6 +256,7 @@ def write_pdx_file(
 
             jinja_vars["comparam_spec"] = comparam_spec
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, comparam_spec_tpl.render(**jinja_vars))
@@ -249,6 +272,7 @@ def write_pdx_file(
 
             jinja_vars["comparam_subset"] = comparam_subset
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, comparam_subset_tpl.render(**jinja_vars))
@@ -264,6 +288,7 @@ def write_pdx_file(
 
             jinja_vars["ecu_config"] = ecu_config
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, ecu_config_tpl.render(**jinja_vars))
@@ -279,6 +304,7 @@ def write_pdx_file(
 
             jinja_vars["vehicle_info_spec"] = vehicle_info_spec
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, vehicle_info_spec_tpl.render(**jinja_vars))
@@ -294,6 +320,7 @@ def write_pdx_file(
 
             jinja_vars["function_dictionary"] = function_dictionary
 
+            register_member(zf_file_name)
             file_index.append((zf_file_name, zf_file_cdate, zf_mime_type))
 
             zf.writestr(zf_file_name, function_dictionary_tpl.render(**jinja_vars))
