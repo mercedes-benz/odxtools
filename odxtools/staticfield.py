@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from typing_extensions import override
@@ -11,7 +10,7 @@ from .encodestate import EncodeState
 from .exceptions import odxassert, odxraise, odxrequire
 from .field import Field
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId
+from .odxlink import OdxLinkDatabase
 from .odxtypes import ParameterValue
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
@@ -41,11 +40,6 @@ class StaticField(Field):
 
         return StaticField(
             fixed_number_of_items=fixed_number_of_items, item_byte_size=item_byte_size, **kwargs)
-
-    @override
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = super()._build_odxlinks()
-        return odxlinks
 
     @override
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:

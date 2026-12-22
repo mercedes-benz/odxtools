@@ -15,8 +15,8 @@ from odxtools.database import Database
 from odxtools.dataobjectproperty import DataObjectProperty
 from odxtools.description import Description
 from odxtools.determinenumberofitems import DetermineNumberOfItems
-from odxtools.dynamiclengthfield import DynamicLengthField
 from odxtools.dynamicendmarkerfield import DynamicEndmarkerField
+from odxtools.dynamiclengthfield import DynamicLengthField
 from odxtools.dynenddopref import DynEndDopRef
 from odxtools.encodestate import EncodeState
 from odxtools.endofpdufield import EndOfPduField

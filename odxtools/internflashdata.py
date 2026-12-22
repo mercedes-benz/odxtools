@@ -26,7 +26,6 @@ class InternFlashdata(Flashdata):
 
         return InternFlashdata(data=data, **kwargs)
 
-
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)
 

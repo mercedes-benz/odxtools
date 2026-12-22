@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 from xml.etree import ElementTree
 
 from typing_extensions import override
@@ -9,7 +9,7 @@ from ..decodestate import DecodeState
 from ..encodestate import EncodeState
 from ..exceptions import DecodeError, EncodeError, odxraise, odxrequire
 from ..odxdoccontext import OdxDocContext
-from ..odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef, resolve_snref
+from ..odxlink import OdxLinkDatabase, OdxLinkRef, resolve_snref
 from ..odxtypes import ParameterValue
 from ..snrefcontext import SnRefContext
 from ..utils import dataclass_fields_asdict
@@ -65,10 +65,6 @@ class TableStructParameter(Parameter):
     def __post_init__(self) -> None:
         if self.table_key_ref is None and self.table_key_snref is None:
             odxraise("Either table_key_ref or table_key_snref must be defined.")
-
-    @override
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     @override
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:

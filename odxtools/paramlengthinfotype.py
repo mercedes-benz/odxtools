@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 from xml.etree import ElementTree
 
 from typing_extensions import override
@@ -11,7 +11,7 @@ from .encodestate import EncodeState
 from .encoding import Encoding
 from .exceptions import EncodeError, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
+from .odxlink import OdxLinkDatabase, OdxLinkRef
 from .odxtypes import AtomicOdxType, BytesTypes, DataType
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
@@ -40,9 +40,6 @@ class ParamLengthInfoType(DiagCodedType):
         length_key_ref = odxrequire(OdxLinkRef.from_et(et_element.find("LENGTH-KEY-REF"), context))
 
         return ParamLengthInfoType(length_key_ref=length_key_ref, **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         """Recursively resolve any odxlinks references"""

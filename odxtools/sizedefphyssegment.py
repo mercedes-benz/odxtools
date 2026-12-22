@@ -22,7 +22,6 @@ class SizedefPhysSegment(PhysSegment):
 
         return SizedefPhysSegment(size=size, **kwargs)
 
-
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)
 

@@ -40,7 +40,6 @@ class ExternFlashdata(Flashdata):
 
         return ExternFlashdata(datafile=datafile, **kwargs)
 
-
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)
 

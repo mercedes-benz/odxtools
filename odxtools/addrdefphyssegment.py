@@ -22,7 +22,6 @@ class AddrdefPhysSegment(PhysSegment):
 
         return AddrdefPhysSegment(end_address=end_address, **kwargs)
 
-
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)
 
