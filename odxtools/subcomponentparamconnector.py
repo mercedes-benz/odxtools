@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass, field
-from typing import Any
 from xml.etree import ElementTree
 
 from .diagcomm import DiagComm
@@ -10,7 +9,7 @@ from .exceptions import odxassert, odxraise, odxrequire
 from .inputparam import InputParam
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, resolve_snref
+from .odxlink import OdxLinkDatabase, resolve_snref
 from .outputparam import OutputParam
 from .parameters.parameter import Parameter
 from .singleecujob import SingleEcuJob
@@ -85,9 +84,6 @@ class SubComponentParamConnector(IdentifiableElement):
             out_param_if_refs=out_param_if_refs,
             in_param_if_refs=in_param_if_refs,
             **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

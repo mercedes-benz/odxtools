@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from .element import IdentifiableElement
 from .exceptions import odxrequire
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
+from .odxlink import OdxLinkDatabase, OdxLinkRef
 from .physicaldimension import PhysicalDimension
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
@@ -85,9 +84,6 @@ class Unit(IdentifiableElement):
             offset_si_to_unit=offset_si_to_unit,
             physical_dimension_ref=physical_dimension_ref,
             **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         self._physical_dimension: PhysicalDimension | None = None

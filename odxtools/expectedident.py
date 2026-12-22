@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from .element import IdentifiableElement
 from .identvalue import IdentValue
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId
+from .odxlink import OdxLinkDatabase
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -29,9 +28,6 @@ class ExpectedIdent(IdentifiableElement):
         ]
 
         return ExpectedIdent(ident_values=ident_values, **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

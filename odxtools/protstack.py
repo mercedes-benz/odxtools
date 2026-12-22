@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass, field
-from typing import Any
 from xml.etree import ElementTree
 
 from .comparamsubset import ComparamSubset
@@ -8,7 +7,7 @@ from .element import IdentifiableElement
 from .exceptions import odxrequire
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
+from .odxlink import OdxLinkDatabase, OdxLinkRef
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -41,10 +40,6 @@ class ProtStack(IdentifiableElement):
             physical_link_type=physical_link_type,
             comparam_subset_refs=comparam_subset_refs,
             **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result = super()._build_odxlinks()
-        return result
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         self._comparam_subsets = NamedItemList[ComparamSubset](
