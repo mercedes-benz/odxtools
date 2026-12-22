@@ -189,6 +189,24 @@ class TestLinearCompuMethod(unittest.TestCase):
         self.assertEqual(coeffs.numerators, [-16, 483])
         self.assertEqual(coeffs.denominators, [2])
 
+    def test_read_odx_non_finite_coefficients(self) -> None:
+        """Infinity and NaN are not valid as coefficients of integer types"""
+        for value in ("inf", "-inf", "nan"):
+            with self.subTest(value=value):
+                et_element = ElementTree.fromstring(f"""
+                  <COMPU-RATIONAL-COEFFS>
+                    <COMPU-NUMERATOR>
+                      <V>{value}</V>
+                    </COMPU-NUMERATOR>
+                  </COMPU-RATIONAL-COEFFS>
+                """)
+
+                with self.assertRaises(OdxError):
+                    CompuRationalCoeffs.coeffs_from_et(
+                        et_element,
+                        OdxDocContext(Version("2.2.0"), doc_frags),
+                        value_type=DataType.A_INT32)
+
     def test_linear_compu_method_type_denom_not_one(self) -> None:
         compu_method = LinearCompuMethod(
             category=CompuCategory.LINEAR,
