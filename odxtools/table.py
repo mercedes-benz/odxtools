@@ -77,7 +77,7 @@ class Table(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result = {self.odx_id: self}
+        result = super()._build_odxlinks()
 
         for table_row_wrapper in self.table_rows_raw:
             if isinstance(table_row_wrapper, TableRow):

@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from .element import IdentifiableElement
 from .exceptions import odxrequire
 from .externalaccessmethod import ExternalAccessMethod
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, resolve_snref
+from .odxlink import OdxLinkDatabase, resolve_snref
 from .snrefcontext import SnRefContext
 from .state import State
 from .utils import dataclass_fields_asdict
@@ -49,9 +48,6 @@ class StateTransition(IdentifiableElement):
             target_snref=target_snref,
             external_access_method=external_access_method,
             **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return {self.odx_id: self}
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from .element import IdentifiableElement
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId
+from .odxlink import OdxLinkDatabase
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -77,9 +76,6 @@ class PhysicalDimension(IdentifiableElement):
             molar_amount_exp=molar_amount_exp,
             luminous_intensity_exp=luminous_intensity_exp,
             **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return {self.odx_id: self}
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

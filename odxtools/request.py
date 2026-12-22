@@ -56,7 +56,7 @@ class Request(IdentifiableElement):
         return Request(admin_data=admin_data, parameters=parameters, sdgs=sdgs, **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result = {self.odx_id: self}
+        result = super()._build_odxlinks()
 
         if self.admin_data is not None:
             result.update(self.admin_data._build_odxlinks())

@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from .exceptions import odxrequire
 from .flashdata import Flashdata
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId
+from .odxlink import OdxLinkDatabase
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -26,9 +25,6 @@ class InternFlashdata(Flashdata):
         data = odxrequire(et_element.findtext("DATA"))
 
         return InternFlashdata(data=data, **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)

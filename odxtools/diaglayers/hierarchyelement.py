@@ -4,7 +4,7 @@ import warnings
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, TypeVar, Union, cast
+from typing import TYPE_CHECKING, TypeVar, Union, cast
 from xml.etree import ElementTree
 
 from ..additionalaudience import AdditionalAudience
@@ -17,7 +17,7 @@ from ..exceptions import OdxWarning, odxassert, odxraise
 from ..functionalclass import FunctionalClass
 from ..nameditemlist import NamedItemList, OdxNamed
 from ..odxdoccontext import OdxDocContext
-from ..odxlink import OdxLinkDatabase, OdxLinkId
+from ..odxlink import OdxLinkDatabase
 from ..parentref import ParentRef
 from ..physicaldimension import PhysicalDimension
 from ..response import Response
@@ -62,11 +62,6 @@ class HierarchyElement(DiagLayer):
             isinstance(self.diag_layer_raw, HierarchyElementRaw),
             "The raw diagnostic layer passed to HierarchyElement "
             "must be a HierarchyElementRaw")
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result = super()._build_odxlinks()
-
-        return result
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)

@@ -80,7 +80,7 @@ class EnvironmentDataDescription(ComplexDop):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         if not self.env_data_refs:
             for ed in self.env_datas:
@@ -89,6 +89,8 @@ class EnvironmentDataDescription(ComplexDop):
         return odxlinks
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
+        super()._resolve_odxlinks(odxlinks)
+
         # ODX 2.0 specifies environment data objects here, ODX 2.2
         # uses references
         if self.env_data_refs:
@@ -99,6 +101,8 @@ class EnvironmentDataDescription(ComplexDop):
                 ed._resolve_odxlinks(odxlinks)
 
     def _resolve_snrefs(self, context: SnRefContext) -> None:
+        super()._resolve_snrefs(context)
+
         # ODX 2.0 specifies environment data objects here, ODX 2.2
         # uses references
         if not self.env_data_refs:

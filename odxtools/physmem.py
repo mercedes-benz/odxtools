@@ -36,7 +36,7 @@ class PhysMem(IdentifiableElement):
         return PhysMem(phys_segments=phys_segments, **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         for phys_segment in self.phys_segments:
             odxlinks.update(phys_segment._build_odxlinks())

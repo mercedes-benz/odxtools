@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from deprecation import deprecated
@@ -9,7 +8,7 @@ from .dopbase import DopBase
 from .element import IdentifiableElement
 from .exceptions import odxrequire
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
+from .odxlink import OdxLinkDatabase, OdxLinkRef
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -36,9 +35,6 @@ class OutputParam(IdentifiableElement):
         semantic = et_element.get("SEMANTIC")
 
         return OutputParam(dop_base_ref=dop_base_ref, semantic=semantic, **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return {self.odx_id: self}
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         self._dop = odxlinks.resolve(self.dop_base_ref, DopBase)

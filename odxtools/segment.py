@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from .element import IdentifiableElement
 from .encryptcompressmethod import EncryptCompressMethod
 from .exceptions import odxrequire
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId
+from .odxlink import OdxLinkDatabase
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict, read_hex_binary
 
@@ -50,11 +49,6 @@ class Segment(IdentifiableElement):
             source_end_address=source_end_address,
             encrypt_compress_method=encrypt_compress_method,
             **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
-
-        return odxlinks
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         pass

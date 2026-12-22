@@ -176,7 +176,7 @@ class DiagLayerRaw(IdentifiableElement):
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
         """Construct a mapping from IDs to all objects that are contained in this diagnostic layer."""
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         if self.admin_data is not None:
             odxlinks.update(self.admin_data._build_odxlinks())

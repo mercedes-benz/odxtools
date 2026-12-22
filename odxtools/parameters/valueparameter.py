@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any
 from xml.etree import ElementTree
 
 from typing_extensions import override
@@ -9,7 +8,7 @@ from ..dataobjectproperty import DataObjectProperty
 from ..encodestate import EncodeState
 from ..exceptions import EncodeError, odxraise, odxrequire
 from ..odxdoccontext import OdxDocContext
-from ..odxlink import OdxLinkDatabase, OdxLinkId
+from ..odxlink import OdxLinkDatabase
 from ..odxtypes import AtomicOdxType, ParameterValue
 from ..snrefcontext import SnRefContext
 from ..utils import dataclass_fields_asdict
@@ -52,10 +51,6 @@ class ValueParameter(ParameterWithDOP):
 
     def __post_init__(self) -> None:
         self._physical_default_value: AtomicOdxType | None = None
-
-    @override
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     @override
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:

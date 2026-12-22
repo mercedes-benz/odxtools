@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import cast
 from xml.etree import ElementTree
 
 from typing_extensions import override
@@ -12,7 +12,7 @@ from ..dtcdop import DtcDop
 from ..encodestate import EncodeState
 from ..exceptions import odxassert, odxrequire
 from ..odxdoccontext import OdxDocContext
-from ..odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef, resolve_snref
+from ..odxlink import OdxLinkDatabase, OdxLinkRef, resolve_snref
 from ..odxtypes import AtomicOdxType, ParameterValue
 from ..physicaltype import PhysicalType
 from ..snrefcontext import SnRefContext
@@ -61,10 +61,6 @@ class ParameterWithDOP(Parameter):
         odxassert(self.dop_snref is not None or self.dop_ref is not None,
                   f"Param {self.short_name} without a DOP-(SN)REF should not exist!")
         self._dop: DopBase
-
-    @override
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     @override
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:

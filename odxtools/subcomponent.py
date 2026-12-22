@@ -72,7 +72,7 @@ class SubComponent(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        result = {}
+        result = super()._build_odxlinks()
 
         for scp in self.sub_component_patterns:
             result.update(scp._build_odxlinks())

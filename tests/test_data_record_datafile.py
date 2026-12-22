@@ -8,8 +8,8 @@ from packaging.version import Version
 
 import odxtools
 from odxtools.datafile import Datafile
-from odxtools.datarecord import DataRecord
 from odxtools.dataformatselection import DataformatSelection
+from odxtools.datarecord import DataRecord
 from odxtools.odxdoccontext import OdxDocContext
 from odxtools.odxlink import DocType, OdxDocFragment
 from odxtools.writepdxfile import jinja2_odxraise_helper, make_bool_xml_attrib, make_xml_attrib

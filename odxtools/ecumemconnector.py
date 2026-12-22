@@ -82,7 +82,7 @@ class EcuMemConnector(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         if self.admin_data is not None:
             odxlinks.update(self.admin_data._build_odxlinks())

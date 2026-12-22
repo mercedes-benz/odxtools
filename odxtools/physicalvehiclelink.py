@@ -49,7 +49,7 @@ class PhysicalVehicleLink(IdentifiableElement):
             **kwargs)
 
     def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        odxlinks = {self.odx_id: self}
+        odxlinks = super()._build_odxlinks()
 
         for link_comparam_ref in self.link_comparam_refs_raw:
             odxlinks.update(link_comparam_ref._build_odxlinks())

@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 import weakref
 from dataclasses import dataclass
-from typing import IO, Any
+from typing import IO
 from xml.etree import ElementTree
 
 from .datafile import Datafile
 from .exceptions import odxraise, odxrequire
 from .flashdata import Flashdata
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId
+from .odxlink import OdxLinkDatabase
 from .snrefcontext import SnRefContext
 from .utils import dataclass_fields_asdict
 
@@ -39,9 +39,6 @@ class ExternFlashdata(Flashdata):
         datafile = Datafile.from_et(odxrequire(et_element.find("DATAFILE")), context)
 
         return ExternFlashdata(datafile=datafile, **kwargs)
-
-    def _build_odxlinks(self) -> dict[OdxLinkId, Any]:
-        return super()._build_odxlinks()
 
     def _resolve_odxlinks(self, odxlinks: OdxLinkDatabase) -> None:
         super()._resolve_odxlinks(odxlinks)
