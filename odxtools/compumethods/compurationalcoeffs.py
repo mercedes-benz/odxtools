@@ -23,12 +23,25 @@ class CompuRationalCoeffs:
             in (DataType.A_UINT32, DataType.A_INT32, DataType.A_FLOAT32, DataType.A_FLOAT64),
             "Rational coefficients must be of numeric type.")
 
+        def parse_coeff(raw_value: str) -> int | float:
+            # `value_type` is the type of the function's result. The
+            # coefficients may be fractional even if that result is
+            # rounded to an integer.
+            try:
+                coeff = float(raw_value)
+                if not coeff.is_integer():
+                    return coeff
+            except ValueError:
+                # let from_string() deal with it
+                pass
+
+            return cast(float, value_type.from_string(raw_value))
+
         numerators = [
-            cast(float, value_type.from_string(odxrequire(elem.text)))
-            for elem in et_element.iterfind("COMPU-NUMERATOR/V")
+            parse_coeff(odxrequire(elem.text)) for elem in et_element.iterfind("COMPU-NUMERATOR/V")
         ]
         denominators = [
-            cast(float, value_type.from_string(odxrequire(elem.text)))
+            parse_coeff(odxrequire(elem.text))
             for elem in et_element.iterfind("COMPU-DENOMINATOR/V")
         ]
 
