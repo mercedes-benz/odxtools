@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+import math
 from dataclasses import dataclass, field
 from typing import cast
 from xml.etree import ElementTree
@@ -23,12 +24,30 @@ class CompuRationalCoeffs:
             in (DataType.A_UINT32, DataType.A_INT32, DataType.A_FLOAT32, DataType.A_FLOAT64),
             "Rational coefficients must be of numeric type.")
 
+        def parse_coeff(raw_value: str) -> int | float:
+            """Convert the text of a V tag to a number
+
+            `value_type` is the type of the function's result. The
+            coefficients may be fractional even if that result is
+            rounded to an integer. Everything else is handled by
+            `value_type.from_string()`.
+            """
+            try:
+                coeff = float(raw_value)
+                if math.isfinite(coeff) and not coeff.is_integer():
+                    return coeff
+            except ValueError:
+                # float() does not accept hexadecimal integers like
+                # "0x10", but from_string() does for integer types
+                pass
+
+            return cast(int | float, value_type.from_string(raw_value))
+
         numerators = [
-            cast(float, value_type.from_string(odxrequire(elem.text)))
-            for elem in et_element.iterfind("COMPU-NUMERATOR/V")
+            parse_coeff(odxrequire(elem.text)) for elem in et_element.iterfind("COMPU-NUMERATOR/V")
         ]
         denominators = [
-            cast(float, value_type.from_string(odxrequire(elem.text)))
+            parse_coeff(odxrequire(elem.text))
             for elem in et_element.iterfind("COMPU-DENOMINATOR/V")
         ]
 

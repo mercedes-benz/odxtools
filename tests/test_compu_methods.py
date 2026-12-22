@@ -127,6 +127,86 @@ class TestLinearCompuMethod(unittest.TestCase):
 
         self.assertEqual(remove_spaces(actual_xml), remove_spaces(expected_xml))
 
+    def test_read_odx_fractional_coefficients(self) -> None:
+        """The coefficients may be fractional even if the physical type is an integer"""
+        et_element = ElementTree.fromstring("""
+          <COMPU-METHOD>
+            <CATEGORY>LINEAR</CATEGORY>
+            <COMPU-INTERNAL-TO-PHYS>
+              <COMPU-SCALES>
+                <COMPU-SCALE>
+                  <COMPU-RATIONAL-COEFFS>
+                    <COMPU-NUMERATOR>
+                      <V>1</V>
+                      <V>0.4</V>
+                    </COMPU-NUMERATOR>
+                    <COMPU-DENOMINATOR>
+                      <V>0.5</V>
+                    </COMPU-DENOMINATOR>
+                  </COMPU-RATIONAL-COEFFS>
+                </COMPU-SCALE>
+              </COMPU-SCALES>
+            </COMPU-INTERNAL-TO-PHYS>
+          </COMPU-METHOD>
+        """)
+
+        for physical_type in (DataType.A_INT32, DataType.A_UINT32):
+            with self.subTest(physical_type=physical_type):
+                compu_method = create_any_compu_method_from_et(
+                    et_element,
+                    OdxDocContext(Version("2.2.0"), doc_frags),
+                    internal_type=DataType.A_UINT32,
+                    physical_type=physical_type)
+                assert isinstance(compu_method, LinearCompuMethod)
+
+                self.assertEqual(compu_method.segment.offset, 1)
+                self.assertIsInstance(compu_method.segment.offset, int)
+                self.assertEqual(compu_method.segment.factor, 0.4)
+                self.assertEqual(compu_method.segment.denominator, 0.5)
+
+                # (1 + 0.4*5)/0.5 = 6 and (1 + 0.4*9)/0.5 = 9.2
+                self.assertEqual(compu_method.convert_internal_to_physical(5), 6)
+                self.assertEqual(compu_method.convert_internal_to_physical(9), 9)
+                self.assertEqual(compu_method.convert_physical_to_internal(6), 5)
+
+    def test_read_odx_hexadecimal_coefficients(self) -> None:
+        """Integer coefficients may be specified as hexadecimal numbers"""
+        et_element = ElementTree.fromstring("""
+          <COMPU-RATIONAL-COEFFS>
+            <COMPU-NUMERATOR>
+              <V>-0x10</V>
+              <V>0x1E3</V>
+            </COMPU-NUMERATOR>
+            <COMPU-DENOMINATOR>
+              <V>0x2</V>
+            </COMPU-DENOMINATOR>
+          </COMPU-RATIONAL-COEFFS>
+        """)
+
+        coeffs = CompuRationalCoeffs.coeffs_from_et(
+            et_element, OdxDocContext(Version("2.2.0"), doc_frags), value_type=DataType.A_INT32)
+
+        self.assertEqual(coeffs.numerators, [-16, 483])
+        self.assertEqual(coeffs.denominators, [2])
+
+    def test_read_odx_non_finite_coefficients(self) -> None:
+        """Infinity and NaN are not valid as coefficients of integer types"""
+        for value in ("inf", "-inf", "nan"):
+            with self.subTest(value=value):
+                et_element = ElementTree.fromstring(f"""
+                  <COMPU-RATIONAL-COEFFS>
+                    <COMPU-NUMERATOR>
+                      <V>{value}</V>
+                    </COMPU-NUMERATOR>
+                  </COMPU-RATIONAL-COEFFS>
+                """)
+
+                with self.assertRaises(OdxError):
+                    CompuRationalCoeffs.coeffs_from_et(
+                        et_element,
+                        OdxDocContext(Version("2.2.0"), doc_frags),
+                        value_type=DataType.A_INT32)
+
     def test_linear_compu_method_type_denom_not_one(self) -> None:
         compu_method = LinearCompuMethod(
             category=CompuCategory.LINEAR,
@@ -639,6 +719,48 @@ class TestRatFuncCompuMethod(unittest.TestCase):
 
         self.assertTrue(int_compu_method.is_valid_physical_value(12))
         self.assertFalse(int_compu_method.is_valid_physical_value(12.5))
+
+    def test_rat_func_compu_method_read_fractional_inverse(self) -> None:
+        """The coefficients of the inverse function may be fractional even if
+        the internal type is an integer"""
+        et_element = ElementTree.fromstring("""
+          <COMPU-METHOD>
+            <CATEGORY>RAT-FUNC</CATEGORY>
+            <COMPU-INTERNAL-TO-PHYS>
+              <COMPU-SCALES>
+                <COMPU-SCALE>
+                  <COMPU-RATIONAL-COEFFS>
+                    <COMPU-NUMERATOR>
+                      <V>0</V>
+                      <V>0.4</V>
+                    </COMPU-NUMERATOR>
+                  </COMPU-RATIONAL-COEFFS>
+                </COMPU-SCALE>
+              </COMPU-SCALES>
+            </COMPU-INTERNAL-TO-PHYS>
+            <COMPU-PHYS-TO-INTERNAL>
+              <COMPU-SCALES>
+                <COMPU-SCALE>
+                  <COMPU-RATIONAL-COEFFS>
+                    <COMPU-NUMERATOR>
+                      <V>0</V>
+                      <V>2.5</V>
+                    </COMPU-NUMERATOR>
+                  </COMPU-RATIONAL-COEFFS>
+                </COMPU-SCALE>
+              </COMPU-SCALES>
+            </COMPU-PHYS-TO-INTERNAL>
+          </COMPU-METHOD>
+        """)
+        compu_method = create_any_compu_method_from_et(
+            et_element,
+            OdxDocContext(Version("2.2.0"), doc_frags),
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_FLOAT64)
+        assert isinstance(compu_method, RatFuncCompuMethod)
+
+        self.assertEqual(compu_method.convert_internal_to_physical(5), 2.0)
+        self.assertEqual(compu_method.convert_physical_to_internal(2.0), 5)
 
     def test_rat_func_compu_method_without_denominator(self) -> None:
         # COMPU-DENOMINATOR is optional; without it the function is
