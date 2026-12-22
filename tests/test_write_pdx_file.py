@@ -162,6 +162,18 @@ class TestWritePdxAuxiliaryFiles(unittest.TestCase):
                     with self.assertRaises(OdxError):
                         odxtools.write_pdx_file(out_pdx, db)
 
+    def test_auxiliary_files_are_written_every_time(self) -> None:
+        with zipfile.ZipFile("./examples/somersault.pdx") as zf:
+            expected = zf.read("jobs.py")
+
+        db = odxtools.load_pdx_file("./examples/somersault.pdx")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_pdx = os.path.join(tmp_dir, "out.pdx")
+            for _ in range(2):
+                odxtools.write_pdx_file(out_pdx, db)
+                with zipfile.ZipFile(out_pdx) as zf:
+                    self.assertEqual(zf.read("jobs.py"), expected)
+
     def test_round_trip_pdx_with_directory_entries(self) -> None:
         src_buf = io.BytesIO()
         with zipfile.ZipFile("./examples/somersault.pdx") as src, zipfile.ZipFile(src_buf,

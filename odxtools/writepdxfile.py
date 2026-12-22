@@ -182,6 +182,7 @@ def write_pdx_file(
             with zf.open(zf_name, "w") as out_file:
                 file_index.append((zf_name, creation_date, mime_type))
                 out_file.write(data_file.read())
+            data_file.seek(0)
 
         jinja_env = jinja2.Environment(loader=jinja2.FileSystemLoader(templates_dir))
         jinja_env.globals["getattr"] = getattr
