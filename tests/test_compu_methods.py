@@ -169,6 +169,26 @@ class TestLinearCompuMethod(unittest.TestCase):
                 self.assertEqual(compu_method.convert_internal_to_physical(9), 9)
                 self.assertEqual(compu_method.convert_physical_to_internal(6), 5)
 
+    def test_read_odx_hexadecimal_coefficients(self) -> None:
+        """Integer coefficients may be specified as hexadecimal numbers"""
+        et_element = ElementTree.fromstring("""
+          <COMPU-RATIONAL-COEFFS>
+            <COMPU-NUMERATOR>
+              <V>-0x10</V>
+              <V>0x1E3</V>
+            </COMPU-NUMERATOR>
+            <COMPU-DENOMINATOR>
+              <V>0x2</V>
+            </COMPU-DENOMINATOR>
+          </COMPU-RATIONAL-COEFFS>
+        """)
+
+        coeffs = CompuRationalCoeffs.coeffs_from_et(
+            et_element, OdxDocContext(Version("2.2.0"), doc_frags), value_type=DataType.A_INT32)
+
+        self.assertEqual(coeffs.numerators, [-16, 483])
+        self.assertEqual(coeffs.denominators, [2])
+
     def test_linear_compu_method_type_denom_not_one(self) -> None:
         compu_method = LinearCompuMethod(
             category=CompuCategory.LINEAR,

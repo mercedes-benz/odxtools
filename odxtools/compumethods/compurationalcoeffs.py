@@ -24,15 +24,18 @@ class CompuRationalCoeffs:
             "Rational coefficients must be of numeric type.")
 
         def parse_coeff(raw_value: str) -> int | float:
-            # `value_type` is the type of the function's result. The
-            # coefficients may be fractional even if that result is
-            # rounded to an integer.
+            """Convert the text of a V tag to a number
+
+            `value_type` is the type of the function's result. The
+            coefficients may be fractional even if that result is
+            rounded to an integer. Everything else, e.g., hexadecimal
+            integers, is handled by `value_type.from_string()`.
+            """
             try:
                 coeff = float(raw_value)
                 if not coeff.is_integer():
                     return coeff
             except ValueError:
-                # let from_string() deal with it
                 pass
 
             return cast(float, value_type.from_string(raw_value))
