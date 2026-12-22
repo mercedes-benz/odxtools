@@ -61,10 +61,13 @@ class Database:
         """Add PDX file to database.
         Either pass the path to the file, an IO with the file content or a ZipFile object.
         """
-        if isinstance(pdx_file, ZipFile):
-            pdx_zip = pdx_file
-        else:
-            pdx_zip = ZipFile(pdx_file)
+        if not isinstance(pdx_file, ZipFile):
+            # do not keep the file open once its content has been loaded
+            with ZipFile(pdx_file) as pdx_zip:
+                self.add_pdx_file(pdx_zip)
+            return
+
+        pdx_zip = pdx_file
         for zip_info in pdx_zip.infolist():
             if zip_info.is_dir() or zip_info.filename.endswith("\\"):
                 continue
@@ -86,7 +89,7 @@ class Database:
                 db_short_name = odxrequire(root.findtext("SHORT-NAME"))
                 self.short_name = db_short_name
             else:
-                self.add_auxiliary_file(zip_member, pdx_zip.open(zip_member))
+                self.add_auxiliary_file(zip_member, BytesIO(pdx_zip.read(zip_member)))
 
     def add_odx_file(self, odx_file_name: Union[str, "PathLike[Any]"]) -> None:
         self.add_odx_xml_tree(ElementTree.parse(odx_file_name).getroot())
@@ -99,7 +102,7 @@ class Database:
                            aux_file_name: Union[str, "PathLike[Any]"],
                            aux_file_obj: IO[bytes] | None = None) -> None:
         if aux_file_obj is None:
-            aux_file_obj = open(aux_file_name, "rb")
+            aux_file_obj = BytesIO(Path(aux_file_name).read_bytes())
 
         self.auxiliary_files[str(aux_file_name)] = aux_file_obj
 

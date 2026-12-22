@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import os
+from io import BytesIO
 from pathlib import Path
 
 from deprecation import deprecated
@@ -77,7 +78,7 @@ def load_directory(dir_name: str | Path, *, use_weakrefs: bool = True) -> Databa
         elif p.suffix.lower().startswith(".odx"):
             db.add_odx_file(str(p))
         elif p.name.lower() != "index.xml":
-            db.add_auxiliary_file(p.name, open(str(p), "rb"))
+            db.add_auxiliary_file(p.name, BytesIO(p.read_bytes()))
 
     db.refresh()
     return db
