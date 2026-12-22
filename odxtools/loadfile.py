@@ -5,6 +5,7 @@ from pathlib import Path
 from deprecation import deprecated
 
 from .database import Database
+from .reopeningfile import open_file
 
 
 def load_pdx_file(pdx_file: str | Path, *, use_weakrefs: bool = True) -> Database:
@@ -77,7 +78,7 @@ def load_directory(dir_name: str | Path, *, use_weakrefs: bool = True) -> Databa
         elif p.suffix.lower().startswith(".odx"):
             db.add_odx_file(str(p))
         elif p.name.lower() != "index.xml":
-            db.add_auxiliary_file(p.name, open(str(p), "rb"))
+            db.add_auxiliary_file(p.name, open_file(p))
 
     db.refresh()
     return db

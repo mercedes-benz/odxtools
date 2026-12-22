@@ -31,6 +31,7 @@ from .multipleecujobspec import MultipleEcuJobSpec
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
 from .odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
+from .reopeningfile import open_file, open_zip_member
 from .snrefcontext import SnRefContext
 from .vehicleinfospec import VehicleInfoSpec
 
@@ -60,11 +61,22 @@ class Database:
     def add_pdx_file(self, pdx_file: Union[str, "PathLike[Any]", IO[bytes], ZipFile]) -> None:
         """Add PDX file to database.
         Either pass the path to the file, an IO with the file content or a ZipFile object.
+
+        Large auxiliary files are not kept in memory, but read when
+        they are accessed. The PDX file or the passed object must thus
+        stay available.
         """
-        if isinstance(pdx_file, ZipFile):
-            pdx_zip = pdx_file
+        if isinstance(pdx_file, (str, PathLike)):
+            # do not keep the file open once it has been loaded
+            pdx_path = Path(pdx_file)
+            with ZipFile(pdx_path) as pdx_zip:
+                self._add_pdx_zip(pdx_zip, pdx_path)
+        elif isinstance(pdx_file, ZipFile):
+            self._add_pdx_zip(pdx_file, None)
         else:
-            pdx_zip = ZipFile(pdx_file)
+            self._add_pdx_zip(ZipFile(pdx_file), None)
+
+    def _add_pdx_zip(self, pdx_zip: ZipFile, pdx_path: Path | None) -> None:
         for zip_info in pdx_zip.infolist():
             if zip_info.is_dir() or zip_info.filename.endswith("\\"):
                 continue
@@ -86,7 +98,7 @@ class Database:
                 db_short_name = odxrequire(root.findtext("SHORT-NAME"))
                 self.short_name = db_short_name
             else:
-                self.add_auxiliary_file(zip_member, pdx_zip.open(zip_member))
+                self.add_auxiliary_file(zip_member, open_zip_member(pdx_path, pdx_zip, zip_member))
 
     def add_odx_file(self, odx_file_name: Union[str, "PathLike[Any]"]) -> None:
         self.add_odx_xml_tree(ElementTree.parse(odx_file_name).getroot())
@@ -99,7 +111,7 @@ class Database:
                            aux_file_name: Union[str, "PathLike[Any]"],
                            aux_file_obj: IO[bytes] | None = None) -> None:
         if aux_file_obj is None:
-            aux_file_obj = open(aux_file_name, "rb")
+            aux_file_obj = open_file(aux_file_name)
 
         self.auxiliary_files[str(aux_file_name)] = aux_file_obj
 
