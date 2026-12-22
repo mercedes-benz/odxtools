@@ -2,7 +2,8 @@
 import math
 import unittest
 import warnings
-from datetime import datetime
+from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from odxtools.compumethods.compucategory import CompuCategory
 from odxtools.compumethods.compuinternaltophys import CompuInternalToPhys
@@ -676,6 +677,56 @@ class TestEncodeRequest(unittest.TestCase):
         # ensure that decoding works as well
         decode_state = DecodeState(coded_message=encode_state.coded_message)
         self.assertEqual(param1.decode_from_pdu(decode_state), cur_year)
+
+    def test_encode_system_parameter_timezone(self) -> None:
+        diag_coded_type = StandardLengthType(
+            base_data_type=DataType.A_INT32,
+            bit_length=16,
+        )
+        dop = DataObjectProperty(
+            odx_id=OdxLinkId("dop.timezone", doc_frags),
+            short_name="dop_timezone_sn",
+            diag_coded_type=diag_coded_type,
+            physical_type=PhysicalType(base_data_type=DataType.A_INT32),
+            compu_method=IdenticalCompuMethod(
+                category=CompuCategory.IDENTICAL,
+                internal_type=DataType.A_INT32,
+                physical_type=DataType.A_INT32),
+        )
+        param1 = SystemParameter(
+            short_name="timezone_param",
+            dop_ref=OdxLinkRef.from_id(dop.odx_id),
+            sysparam="TIMEZONE",
+            byte_position=0,
+        )
+
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update(dop._build_odxlinks())
+
+        param1._resolve_odxlinks(odxlinks)
+
+        # the value of the TIMEZONE parameter is the offset of the
+        # local time to UTC in minutes, i.e., it is negative for time
+        # zones west of UTC
+        for utc_offset, expected_minutes in [
+            (timedelta(hours=2), 120),
+            (timedelta(hours=5, minutes=30), 330),
+            (timedelta(0), 0),
+            (timedelta(hours=-5), -300),
+            (timedelta(hours=-3, minutes=-30), -210),
+        ]:
+            with (self.subTest(utc_offset=utc_offset),
+                  patch("odxtools.parameters.systemparameter.datetime") as datetime_mock):
+                now = datetime_mock.now.return_value
+                now.astimezone.return_value.utcoffset.return_value = utc_offset
+
+                encode_state = EncodeState()
+                param1.encode_into_pdu(physical_value=None, encode_state=encode_state)
+                self.assertEqual(encode_state.coded_message,
+                                 expected_minutes.to_bytes(2, "big", signed=True))
+
+                decode_state = DecodeState(coded_message=encode_state.coded_message)
+                self.assertEqual(param1.decode_from_pdu(decode_state), expected_minutes)
 
     def test_encode_env_data_desc(self) -> None:
         dct = StandardLengthType(
