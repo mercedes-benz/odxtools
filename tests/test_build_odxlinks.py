@@ -9,6 +9,7 @@ from odxtools.environmentdatadescription import EnvironmentDataDescription
 from odxtools.odxdoccontext import OdxDocContext
 from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
 from odxtools.specialdatagroup import SpecialDataGroup
+from odxtools.subcomponent import SubComponent
 from odxtools.variablegroup import VariableGroup
 
 doc_frags = (OdxDocFragment("doc", DocType.CONTAINER),)
@@ -53,6 +54,12 @@ class TestBuildOdxLinks(unittest.TestCase):
         variable_group = VariableGroup(odx_id=odx_id, short_name="my_variable_group")
 
         self.assertEqual(variable_group._build_odxlinks(), {odx_id: variable_group})
+
+    def test_subcomponent_registers_own_id(self) -> None:
+        odx_id = OdxLinkId("my_subcomponent", doc_frags)
+        subcomponent = SubComponent(odx_id=odx_id, short_name="my_subcomponent")
+
+        self.assertEqual(subcomponent._build_odxlinks(), {odx_id: subcomponent})
 
     def test_env_data_desc_sdgs(self) -> None:
         # the SDGs of environment data descriptions are handled by
