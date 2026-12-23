@@ -198,6 +198,9 @@ class DtcDop(DopBase):
 
         self.compu_method._resolve_odxlinks(odxlinks)
 
+        # the list of DTCs is rebuilt from scratch, i.e.,
+        # _resolve_snrefs() must add the inherited DTCs again
+        self._init_finished = False
         self._dtcs = NamedItemList[DiagnosticTroubleCode]()
         for dtc_proxy in self.dtcs_raw:
             if isinstance(dtc_proxy, DiagnosticTroubleCode):
