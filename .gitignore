@@ -38,3 +38,4 @@ venv
 *.jar
 index.xml
 !examples/data/*
+!tests/files/*
