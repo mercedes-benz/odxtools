@@ -48,7 +48,11 @@ from ..response import Response
 from ..unit import Unit
 from . import _parser_utils
 from ._parser_utils import SubparsersList
-from ._print_utils import build_service_table, print_dl_metrics, print_service_parameters
+from ._print_utils import (
+    build_service_table,
+    print_dl_metrics,
+    print_service_parameters,
+)
 
 ParameterAttributeChangesDict = dict[str, str]
 ParameterChangesDict = dict[str, str | list[ParameterAttributeChangesDict]]
@@ -59,7 +63,7 @@ SpecsChangesVariantsDict = dict[str, list[dict[str, str] | DiagLayerChangesDict]
 
 def _strip_rich_formatting(text: str) -> str:
     """Remove rich formatting tags like [blue], [/blue], etc."""
-    return re.sub(r'\[.*?\]', '', text)
+    return re.sub(r"\[.*?\]", "", text)
 
 
 def profile(func: Callable[..., Any]) -> Callable[..., Any]:
@@ -67,7 +71,7 @@ def profile(func: Callable[..., Any]) -> Callable[..., Any]:
 
     @functools.wraps(func)
     def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
-        profile_enabled = getattr(self, 'profile_enabled', False)
+        profile_enabled = getattr(self, "profile_enabled", False)
         if not profile_enabled:
             return func(self, *args, **kwargs)
         start_time = time.perf_counter()
@@ -89,11 +93,12 @@ _odxtools_tool_name_ = "compare"
 @dataclass
 class ParameterAttributeChanges:
     """Represents a single attribute change detected during comparison."""
+
     attribute: str
-    old_value: AtomicOdxType | Sequence[AtomicOdxType] | Encoding | DataType | None = field(
-        default=None)
-    new_value: AtomicOdxType | Sequence[AtomicOdxType] | Encoding | DataType | None = field(
-        default=None)
+    old_value: AtomicOdxType | Sequence[AtomicOdxType] | Encoding | DataType | None = (
+        field(default=None))
+    new_value: AtomicOdxType | Sequence[AtomicOdxType] | Encoding | DataType | None = (
+        field(default=None))
 
     def to_dict(self) -> ParameterAttributeChangesDict:
         return {
@@ -151,6 +156,7 @@ class RenamedService:
 @dataclass
 class DiagLayerChanges:
     """Represents changes detected between two diagnostic layers."""
+
     diag_layer: str
     diag_layer_type: str
     new_services: list[DiagService] = field(default_factory=list)
@@ -176,7 +182,9 @@ class DiagLayerChanges:
             ],
             "services_with_parameter_changes": [
                 service_change.to_dict() for service_change in sorted(
-                    self.services_with_parameter_changes, key=lambda item: item.service.short_name)
+                    self.services_with_parameter_changes,
+                    key=lambda item: item.service.short_name,
+                )
             ],
             "change_score": self.change_score,
         }
@@ -201,16 +209,21 @@ class SpecsChangesVariants:
                 "short_name": variant.short_name,
                 "variant_type": variant.variant_type.value,
             } for variant in sorted(
-                self.new_diagnostic_layers, key=lambda x: (x.variant_type.value, x.short_name))],
+                self.new_diagnostic_layers,
+                key=lambda x: (x.variant_type.value, x.short_name),
+            )],
             "deleted_diagnostic_layers": [{
                 "short_name": variant.short_name,
                 "variant_type": variant.variant_type.value,
             } for variant in sorted(
-                self.deleted_diagnostic_layers, key=lambda x: (x.variant_type.value, x.short_name))
-                                         ],
+                self.deleted_diagnostic_layers,
+                key=lambda x: (x.variant_type.value, x.short_name),
+            )],
             "changed_diagnostic_layers": [
                 variant.to_dict() for variant in sorted(
-                    self.changed_diagnostic_layers, key=lambda x: (x.diag_layer_type, x.diag_layer))
+                    self.changed_diagnostic_layers,
+                    key=lambda x: (x.diag_layer_type, x.diag_layer),
+                )
             ],
             "summary": self.summary,
         }
@@ -312,22 +325,29 @@ class ReportFormatter:
             rich_print(" [blue]Renamed services[/blue]")
             services = [
                 item.new_service_object for item in sorted(
-                    service_spec.renamed_services, key=lambda item: item.new_service_name)
+                    service_spec.renamed_services,
+                    key=lambda item: item.new_service_name,
+                )
             ]
             old_names = [
                 item.old_service_name for item in sorted(
-                    service_spec.renamed_services, key=lambda item: item.new_service_name)
+                    service_spec.renamed_services,
+                    key=lambda item: item.new_service_name,
+                )
             ]
             rich_print(
                 build_service_table(
-                    services=services, additional_columns=[("Old service name", old_names)]))
+                    services=services,
+                    additional_columns=[("Old service name", old_names)],
+                ))
 
         if service_spec.services_with_parameter_changes:
             rich_print()
             rich_print(" [blue]Services with parameter changes[/blue]")
             sorted_changes = sorted(
                 service_spec.services_with_parameter_changes,
-                key=lambda item: item.service.short_name)
+                key=lambda item: item.service.short_name,
+            )
             services = [item.service for item in sorted_changes]
             changed_param_column = [
                 "\n".join([change.description
@@ -381,7 +401,8 @@ class ReportFormatter:
             rich_print("[blue]New diagnostic layers[/blue]:")
             for variant in sorted(
                     changes_variants.new_diagnostic_layers,
-                    key=lambda x: (x.variant_type.value, x.short_name)):
+                    key=lambda x: (x.variant_type.value, x.short_name),
+            ):
                 rich_print(
                     f" [green3]{variant.short_name}[/green3] [medium_spring_green]({variant.variant_type.value})[/medium_spring_green]"
                 )
@@ -391,7 +412,8 @@ class ReportFormatter:
             rich_print("[blue]Deleted diagnostic layers[/blue]:")
             for variant in sorted(
                     changes_variants.deleted_diagnostic_layers,
-                    key=lambda x: (x.variant_type.value, x.short_name)):
+                    key=lambda x: (x.variant_type.value, x.short_name),
+            ):
                 rich_print(
                     f" [green3]{variant.short_name}[/green3] [medium_spring_green]({variant.variant_type.value})[/medium_spring_green]"
                 )
@@ -401,14 +423,16 @@ class ReportFormatter:
             rich_print("[blue]Changed diagnostic layers[/blue]: ")
             for value in sorted(
                     changes_variants.changed_diagnostic_layers,
-                    key=lambda x: (x.diag_layer_type, x.diag_layer)):
+                    key=lambda x: (x.diag_layer_type, x.diag_layer),
+            ):
                 rich_print(
                     f" [green3]{value.diag_layer}[/green3] [medium_spring_green]({value.diag_layer_type})[/medium_spring_green]"
                 )
             # Print changes of diagnostic services
             for value in sorted(
                     changes_variants.changed_diagnostic_layers,
-                    key=lambda x: (x.diag_layer_type, x.diag_layer)):
+                    key=lambda x: (x.diag_layer_type, x.diag_layer),
+            ):
                 self.print_dl_changes(value)
 
 
@@ -456,9 +480,11 @@ class DiffEngine:
 
     """
 
-    def __init__(self,
-                 ignore_patterns: Sequence[str] | None = None,
-                 profile_enabled: bool = False) -> None:
+    def __init__(
+        self,
+        ignore_patterns: Sequence[str] | None = None,
+        profile_enabled: bool = False,
+    ) -> None:
         """
         Initialize the DiffEngine.
 
@@ -470,7 +496,7 @@ class DiffEngine:
         """
         self.ignore_regexes: list[re.Pattern[str]] = []
         self.profile_enabled = profile_enabled
-        for pattern in (ignore_patterns or []):
+        for pattern in ignore_patterns or []:
             if not pattern:
                 continue
             try:
@@ -520,7 +546,7 @@ class DiffEngine:
         for name in common_layer_names:
             dl_new = new_layers[name]
             dl_old = old_layers[name]
-            if (layer_changes := self.compare_diagnostic_layers(dl_new, dl_old)):
+            if layer_changes := self.compare_diagnostic_layers(dl_new, dl_old):
                 changed_variants.append(layer_changes)
 
         if new_variants or deleted_variants or changed_variants:
@@ -559,7 +585,7 @@ class DiffEngine:
         for service_new in sorted(dl_new.services, key=lambda s: s.short_name):
             service_old = dl_old_by_name.get(service_new.short_name)
             if service_old is not None:
-                if (service_changes := self.compare_services(service_new, service_old)):
+                if service_changes := self.compare_services(service_new, service_old):
                     services_with_param_changes.append(service_changes)
                 continue
 
@@ -574,7 +600,7 @@ class DiffEngine:
                             old_service_name=service_old.short_name,
                             new_service_object=service_new,
                         ))
-                    if (service_changes := self.compare_services(service_new, service_old)):
+                    if service_changes := self.compare_services(service_new, service_old):
                         services_with_param_changes.append(service_changes)
                     continue
 
@@ -588,7 +614,7 @@ class DiffEngine:
                 continue
             deleted_services.append(service_old)
 
-        if new_services or deleted_services or renamed_services or services_with_param_changes:
+        if (new_services or deleted_services or renamed_services or services_with_param_changes):
             return DiagLayerChanges(
                 diag_layer=dl_new.short_name,
                 diag_layer_type=dl_new.variant_type.value,
@@ -596,7 +622,9 @@ class DiffEngine:
                 deleted_services=sorted(deleted_services, key=lambda s: s.short_name),
                 renamed_services=sorted(renamed_services, key=lambda item: item.new_service_name),
                 services_with_parameter_changes=sorted(
-                    services_with_param_changes, key=lambda item: item.service.short_name),
+                    services_with_param_changes,
+                    key=lambda item: item.service.short_name,
+                ),
             )
         return None
 
@@ -796,10 +824,14 @@ class DiffEngine:
                     self._append_attribute_change(
                         changed_attributes,
                         "Value (PHYS-CONST)",
-                        self._format_hex(old_param.physical_constant_value,
-                                         old_param.get_static_bit_length()),
-                        self._format_hex(new_param.physical_constant_value,
-                                         new_param.get_static_bit_length()),
+                        self._format_hex(
+                            old_param.physical_constant_value,
+                            old_param.get_static_bit_length(),
+                        ),
+                        self._format_hex(
+                            new_param.physical_constant_value,
+                            new_param.get_static_bit_length(),
+                        ),
                     )
                 else:
                     self._append_attribute_change(
@@ -815,10 +847,14 @@ class DiffEngine:
                     self._append_attribute_change(
                         changed_attributes,
                         "Value (PHYSICAL-DEFAULT-VALUE)",
-                        self._format_hex(old_param.physical_default_value,
-                                         old_param.get_static_bit_length()),
-                        self._format_hex(new_param.physical_default_value,
-                                         new_param.get_static_bit_length()),
+                        self._format_hex(
+                            old_param.physical_default_value,
+                            old_param.get_static_bit_length(),
+                        ),
+                        self._format_hex(
+                            new_param.physical_default_value,
+                            new_param.get_static_bit_length(),
+                        ),
                     )
                 else:
                     self._append_attribute_change(
@@ -876,8 +912,9 @@ class DiffEngine:
             dop_new.short_name,
         )
         # compare COMPU-METHOD, DIAG-CODED-TYPE and PHYSICAL-TYPE of DOP
-        if (isinstance(dop_new, DataObjectProperty) and isinstance(dop_old, DataObjectProperty)) or \
-           (isinstance(dop_new, DtcDop) and isinstance(dop_old, DtcDop)):
+        if (isinstance(dop_new, DataObjectProperty) and
+                isinstance(dop_old, DataObjectProperty)) or (isinstance(dop_new, DtcDop) and
+                                                             isinstance(dop_old, DtcDop)):
             self._compare_compu_method(dop_new, dop_old, changed_attributes)
             self._compare_diag_coded_type(dop_new, dop_old, changed_attributes)
             self._compare_physical_type(dop_new, dop_old, changed_attributes)
@@ -1001,8 +1038,12 @@ class DiffEngine:
                 dop_old.physical_type.base_data_type.name,
                 dop_new.physical_type.base_data_type.name,
             )
-            display_radix_old = dop_old.physical_type.display_radix.name if dop_old.physical_type.display_radix else ""
-            display_radix_new = dop_new.physical_type.display_radix.name if dop_new.physical_type.display_radix else ""
+            display_radix_old = (
+                dop_old.physical_type.display_radix.name
+                if dop_old.physical_type.display_radix else "")
+            display_radix_new = (
+                dop_new.physical_type.display_radix.name
+                if dop_new.physical_type.display_radix else "")
             self._append_attribute_change(
                 changed_attributes,
                 "Linked DOP object: PHYSICAL-TYPE: Display Radix",
@@ -1318,7 +1359,7 @@ class DiffEngine:
                 continue
             param_new = new_map[name]
             param_old = old_map[name]
-            if (param_changes := self.compare_parameters(param_new, param_old)):
+            if param_changes := self.compare_parameters(param_new, param_old):
                 changed_params.append(
                     ParameterChanges(
                         description=(
@@ -1394,7 +1435,7 @@ class DiffEngine:
                     continue
                 param_new = param_new_map[param_name]
                 param_old = param_old_map[param_name]
-                if (param_changes := self.compare_parameters(param_new, param_old)):
+                if param_changes := self.compare_parameters(param_new, param_old):
                     changed_params.append(
                         ParameterChanges(
                             description=(
@@ -1456,8 +1497,9 @@ class DiffEngine:
             A tuple of three tuples:
             (request_parameters, positive_response_names, negative_response_names)
         """
-        request_parameters = tuple(
-            param.short_name for param in service.request.parameters) if service.request else ()
+        request_parameters = (
+            tuple(param.short_name for param in service.request.parameters) if service.request else
+            ())
         positive_response_names = tuple(
             response.short_name for response in service.positive_responses)
         negative_response_names = tuple(
@@ -1608,14 +1650,17 @@ class TextExporter(Exporter):
         if data.new_diagnostic_layers:
             lines.append("\nNew diagnostic layers:")
             for layer in sorted(
-                    data.new_diagnostic_layers, key=lambda x: (x.variant_type.value, x.short_name)):
+                    data.new_diagnostic_layers,
+                    key=lambda x: (x.variant_type.value, x.short_name),
+            ):
                 lines.append(f"  - {layer.short_name} ({layer.variant_type.value})")
 
         if data.deleted_diagnostic_layers:
             lines.append("\nDeleted diagnostic layers:")
             for layer in sorted(
-                    data.deleted_diagnostic_layers, key=lambda x:
-                (x.variant_type.value, x.short_name)):
+                    data.deleted_diagnostic_layers,
+                    key=lambda x: (x.variant_type.value, x.short_name),
+            ):
                 lines.append(f"  - {layer.short_name} ({layer.variant_type.value})")
 
         if data.changed_diagnostic_layers:
@@ -1647,20 +1692,23 @@ class TextExporter(Exporter):
             if layer_changes.renamed_services:
                 lines.append("\n  Renamed services:")
                 for renamed in sorted(
-                        layer_changes.renamed_services, key=lambda item: item.new_service_name):
+                        layer_changes.renamed_services,
+                        key=lambda item: item.new_service_name,
+                ):
                     lines.append(f"    - {renamed.old_service_name} -> {renamed.new_service_name}")
 
             if layer_changes.services_with_parameter_changes:
                 lines.append("\n  Services with parameter changes:")
                 for service_change in sorted(
                         layer_changes.services_with_parameter_changes,
-                        key=lambda item: item.service.short_name):
+                        key=lambda item: item.service.short_name,
+                ):
                     lines.append(f"\n    Service: {service_change.service.short_name}")
                     for param_change in service_change.changed_parameters_of_service:
                         lines.append(f"      {_strip_rich_formatting(param_change.description)}")
                         for attr in param_change.changed_attributes:
-                            old_val = str(attr.old_value) if attr.old_value is not None else ""
-                            new_val = str(attr.new_value) if attr.new_value is not None else ""
+                            old_val = (str(attr.old_value) if attr.old_value is not None else "")
+                            new_val = (str(attr.new_value) if attr.new_value is not None else "")
                             lines.append(
                                 f"        {attr.attribute}: {old_val if old_val else '<<undefined>>'} -> {new_val if new_val else '<<undefined>>'}"
                             )
@@ -1691,7 +1739,9 @@ class CsvExporter(Exporter):
         ]]
 
         for layer in sorted(
-                data.new_diagnostic_layers, key=lambda x: (x.variant_type.value, x.short_name)):
+                data.new_diagnostic_layers,
+                key=lambda x: (x.variant_type.value, x.short_name),
+        ):
             rows.append([
                 "new_diagnostic_layer",
                 layer.short_name,
@@ -1702,7 +1752,9 @@ class CsvExporter(Exporter):
             ])
 
         for layer in sorted(
-                data.deleted_diagnostic_layers, key=lambda x: (x.variant_type.value, x.short_name)):
+                data.deleted_diagnostic_layers,
+                key=lambda x: (x.variant_type.value, x.short_name),
+        ):
             rows.append([
                 "deleted_diagnostic_layer",
                 layer.short_name,
@@ -1713,10 +1765,13 @@ class CsvExporter(Exporter):
             ])
 
         for layer_changes in sorted(
-                data.changed_diagnostic_layers, key=lambda x: (x.diag_layer_type, x.diag_layer)):
+                data.changed_diagnostic_layers,
+                key=lambda x: (x.diag_layer_type, x.diag_layer),
+        ):
             for service_change in sorted(
                     layer_changes.services_with_parameter_changes,
-                    key=lambda ch: ch.service.short_name):
+                    key=lambda ch: ch.service.short_name,
+            ):
                 for param_change in service_change.changed_parameters_of_service:
                     for attr in param_change.changed_attributes:
                         rows.append([
@@ -1724,8 +1779,8 @@ class CsvExporter(Exporter):
                             layer_changes.diag_layer,
                             service_change.service.short_name,
                             attr.attribute,
-                            str(attr.old_value) if attr.old_value is not None else "",
-                            str(attr.new_value) if attr.new_value is not None else "",
+                            (str(attr.old_value) if attr.old_value is not None else ""),
+                            (str(attr.new_value) if attr.new_value is not None else ""),
                         ])
             for service in sorted(layer_changes.new_services, key=lambda s: s.short_name):
                 rows.append([
@@ -1855,9 +1910,8 @@ class Comparison:
         )
         return result
 
-    def compare_folder(
-        self, folder: Path
-    ) -> list[tuple[Path, Path, SpecsChangesVariants | None, dict[str, int]]]:
+    def compare_folder(self, folder: Path
+                      ) -> list[tuple[Path, Path, SpecsChangesVariants | None, dict[str, int]]]:
         """
         Compare all PDX files in a folder pairwise, in alphabetical order.
 
@@ -1868,21 +1922,36 @@ class Comparison:
             List of tuples with (older_path, newer_path, changes, total_services).
         """
         pattern = "**/*.pdx" if self.recursive else "*.pdx"
-        pdx_files = sorted(folder.glob(pattern), key=lambda p: p.name)
+        pdx_files = sorted(folder.glob(pattern), key=lambda p: str(p.relative_to(folder)))
         user_filter = set(self.diagnostic_layer_names)
         results: list[tuple[Path, Path, SpecsChangesVariants | None, dict[str, int]]] = []
-        for previous, current in zip(pdx_files, pdx_files[1:], strict=False):
-            database_new = load_file(str(current))
-            database_old = load_file(str(previous))
+        previous_path: Path | None = None
+        previous_db: Database | None = None
+        for current_path in pdx_files:
+            database_new = load_file(str(current_path))
+            if previous_db is None:
+                previous_db = database_new
+                previous_path = current_path
+                continue
+            database_old = previous_db
             layer_names = {
-                dl.short_name for db in (database_new, database_old) for dl in db.diag_layers
+                dl.short_name
+                for db in (database_new, database_old)
+                for dl in db.diag_layers
             }
             if user_filter:
                 layer_names = layer_names.intersection(user_filter)
             changes = self.engine.compare_databases(
                 database_new, database_old, layer_filter=layer_names)
-            total_services = {dl.short_name: len(dl.services) for dl in database_new.diag_layers}
-            results.append((previous, current, changes, total_services))
+            total_services = {
+                dl.short_name: len(dl.services)
+                for dl in database_new.diag_layers
+                if not user_filter or dl.short_name in user_filter
+            }
+            assert previous_path is not None
+            results.append((previous_path, current_path, changes, total_services))
+            previous_db = database_new
+            previous_path = current_path
         return results
 
     def folder_report(self, folder: Path) -> dict[str, Any]:
@@ -1890,24 +1959,44 @@ class Comparison:
         for older, newer, changes, total_services in self.compare_folder(folder):
             data = changes if changes is not None else SpecsChangesVariants()
             pairs.append({
-                "older": older.name,
-                "newer": newer.name,
+                "older": str(older.relative_to(folder)),
+                "newer": str(newer.relative_to(folder)),
                 "changes": data.to_dict(),
                 "total_services": total_services,
             })
         return {"folder": str(folder), "pairs": pairs}
 
-    def export_folder_report(self, report: dict[str, Any], target: str | None, fmt: str) -> Path:
-        destination = Path(target) if target else Path.cwd() / "compare-report.json"
-        if fmt == "yaml":
+    def export_folder_report(
+        self,
+        report: dict[str, Any],
+        target: str | None,
+        fmt: str,
+        pair_changes: list[SpecsChangesVariants] | None = None,
+    ) -> Path:
+        default_names = {
+            "json": "compare-report.json",
+            "yaml": "compare-report.yaml",
+            "csv": "compare-report.csv",
+            "text": "compare-report.txt",
+        }
+        fmt_lower = fmt.lower()
+        default_name = default_names.get(fmt_lower, "compare-report.json")
+        destination = Path(target) if target else Path.cwd() / default_name
+        if fmt_lower == "yaml":
             if yaml is None:
-                raise ValueError("PyYAML is required for YAML output. Install the compare-tool extra.")
+                rich_print("[bold]Error:[/bold] YAML export requires PyYAML. "
+                           "Install it to use --output-format yaml.")
+                sys.exit(1)
             destination.write_text(yaml.safe_dump(report, sort_keys=False), encoding="utf-8")
-        elif fmt == "csv":
+        elif fmt_lower == "csv":
             with destination.open("w", encoding="utf-8", newline="") as handle:
                 writer = csv.writer(handle)
                 writer.writerow([
-                    "older", "newer", "new_services", "deleted_services", "changed_services"
+                    "older",
+                    "newer",
+                    "new_services",
+                    "deleted_services",
+                    "changed_services",
                 ])
                 for pair in report["pairs"]:
                     summary = pair["changes"]["summary"]
@@ -1918,8 +2007,19 @@ class Comparison:
                         summary["deleted_services"],
                         summary["changed_services"],
                     ])
-        else:
+        elif fmt_lower == "text":
+            text_exporter = TextExporter()
+            sections: list[str] = []
+            changes_list = pair_changes or [SpecsChangesVariants() for _ in report["pairs"]]
+            for pair, data in zip(report["pairs"], changes_list, strict=False):
+                header = (f"Changes in file '{pair['newer']}' "
+                          f"(compared to '{pair['older']}')")
+                sections.append(f"{header}\n{text_exporter._render_report(data)}")
+            destination.write_text("\n\n".join(sections) + "\n", encoding="utf-8")
+        elif fmt_lower == "json":
             destination.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        else:
+            raise ValueError(f"Unsupported output format: {fmt}")
         return destination
 
     def export_report(self, data: SpecsChangesVariants, target: str | None, fmt: str) -> Path:
@@ -2042,35 +2142,60 @@ def _run_folder_comparison(task: Comparison, args: argparse.Namespace) -> None:
     if args.variants:
         task.diagnostic_layer_names = set(args.variants)
 
-    report = task.folder_report(folder)
-    if not report["pairs"]:
+    comparisons = task.compare_folder(folder)
+    if not comparisons:
         rich_print(f"Need at least two PDX files in [orange1]{folder}[/orange1].")
         return
 
-    for pair in report["pairs"]:
-        summary = pair["changes"]["summary"]
+    report_pairs: list[dict[str, Any]] = []
+    pair_changes: list[SpecsChangesVariants] = []
+    should_exit_with_error = False
+
+    for older, newer, changes, total_services in comparisons:
+        data = changes if changes is not None else SpecsChangesVariants()
+        rel_older = older.relative_to(folder)
+        rel_newer = newer.relative_to(folder)
+        summary = data.summary
+
         rich_print()
-        rich_print(f"Changes in file [orange1]'{pair['newer']}'[/orange1]")
-        rich_print(f" (compared to [orange1]'{pair['older']}'[/orange1])")
-        rich_print(
-            "Services: "
-            f"{summary['new_services']} added, "
-            f"{summary['deleted_services']} removed, "
-            f"{summary['changed_services']} changed"
-        )
+        rich_print(f"Changes in file [orange1]'{rel_newer}'[/orange1]")
+        rich_print(f" (compared to [orange1]'{rel_older}'[/orange1])")
+        rich_print("Services: "
+                   f"{summary['new_services']} added, "
+                   f"{summary['deleted_services']} removed, "
+                   f"{summary['changed_services']} changed")
+
+        if args.verbose:
+            if changes:
+                task.formatter.print_database_changes(changes)
+            else:
+                rich_print("No changes detected.")
+
+        report_pairs.append({
+            "older": str(rel_older),
+            "newer": str(rel_newer),
+            "changes": data.to_dict(),
+            "total_services": total_services,
+        })
+        pair_changes.append(data)
+
+        if task.should_fail(changes):
+            should_exit_with_error = True
+
+    report = {"folder": str(folder), "pairs": report_pairs}
 
     if args.output_format != "text" or args.output_file:
-        destination = task.export_folder_report(report, args.output_file, args.output_format)
+        destination = task.export_folder_report(
+            report,
+            args.output_file,
+            args.output_format,
+            pair_changes,
+        )
         rich_print(f"Report written to [green3]{destination}[/green3]")
 
-    for pair in report["pairs"]:
-        summary = pair["changes"]["summary"]
-        changed = (summary["new_services"] or summary["deleted_services"] or
-                   summary["changed_services"] or summary["renamed_services"] or
-                   summary["new_layers"] or summary["deleted_layers"] or summary["changed_layers"])
-        if task.fail_on_diff and changed:
-            sys.stderr.write("Differences detected, exiting with code 1\n")
-            sys.exit(1)
+    if should_exit_with_error:
+        sys.stderr.write("Differences detected, exiting with code 1\n")
+        sys.exit(1)
 
 
 def run(args: argparse.Namespace) -> None:
@@ -2101,6 +2226,10 @@ def run(args: argparse.Namespace) -> None:
         )
     except ValueError as exc:
         rich_print(str(exc))
+        sys.exit(1)
+
+    if args.folder and args.pdx_file:
+        rich_print("[bold]Error:[/bold] Specify either a PDX file or --folder, not both.")
         sys.exit(1)
 
     if args.folder:
@@ -2216,8 +2345,9 @@ def run(args: argparse.Namespace) -> None:
             elif args.verbose:
                 rich_print("No changes detected.")
 
-            report_data = SpecsChangesVariants(
-                changed_diagnostic_layers=[dl_changes]) if dl_changes else SpecsChangesVariants()
+            report_data = (
+                SpecsChangesVariants(changed_diagnostic_layers=[dl_changes])
+                if dl_changes else SpecsChangesVariants())
             if args.output_format != "text" or args.output_file:
                 destination = task.export_report(report_data, args.output_file, args.output_format)
                 rich_print(f"Report written to [green3]{destination}[/green3]")
