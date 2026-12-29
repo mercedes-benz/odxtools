@@ -3,7 +3,6 @@ import struct
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from . import exceptions
 from .encoding import Encoding, get_string_encoding
 from .exceptions import DecodeError, odxassert, odxraise
 from .odxtypes import AtomicOdxType, ByteSequence, DataType, ParameterValue
@@ -154,12 +153,12 @@ class DecodeState:
             if str_encoding is not None:
                 if not isinstance(raw_bytes, (bytes, bytearray)):
                     odxraise(f"Expected bytes for string decoding, got {type(raw_bytes).__name__}")
-                text_errors = "strict" if exceptions.strict_mode else "replace"
                 try:
-                    internal_value = raw_bytes.decode(str_encoding, errors=text_errors)
+                    internal_value = raw_bytes.decode(str_encoding)
                 except UnicodeDecodeError:
                     odxraise(f"0x{raw_bytes.hex()} is not a valid {str_encoding} string",
                              DecodeError)
+                    internal_value = raw_bytes.decode(str_encoding, errors="replace")
             else:
                 internal_value = "ERROR"
 
