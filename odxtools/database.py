@@ -31,6 +31,7 @@ from .multipleecujobspec import MultipleEcuJobSpec
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
 from .odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
+from .reopeningfile import open_on_demand
 from .snrefcontext import SnRefContext
 from .vehicleinfospec import VehicleInfoSpec
 
@@ -60,9 +61,16 @@ class Database:
     def add_pdx_file(self, pdx_file: Union[str, "PathLike[Any]", IO[bytes], ZipFile]) -> None:
         """Add PDX file to database.
         Either pass the path to the file, an IO with the file content or a ZipFile object.
+
+        Auxiliary files are not kept in memory, but read when they are
+        accessed. So the PDX file must not be moved or changed as long
+        as they are used.
         """
         if isinstance(pdx_file, ZipFile):
             pdx_zip = pdx_file
+        elif isinstance(pdx_file, (str, PathLike)):
+            # this buffer is shared by all files in the archive
+            pdx_zip = ZipFile(open_on_demand(pdx_file, buffer_size=64 * 1024))
         else:
             pdx_zip = ZipFile(pdx_file)
         for zip_info in pdx_zip.infolist():
@@ -99,7 +107,7 @@ class Database:
                            aux_file_name: Union[str, "PathLike[Any]"],
                            aux_file_obj: IO[bytes] | None = None) -> None:
         if aux_file_obj is None:
-            aux_file_obj = open(aux_file_name, "rb")
+            aux_file_obj = open_on_demand(aux_file_name)
 
         self.auxiliary_files[str(aux_file_name)] = aux_file_obj
 
