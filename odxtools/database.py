@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+import os
 from collections import OrderedDict
 from collections.abc import Iterator, Mapping
 from copy import copy
@@ -31,7 +32,7 @@ from .multipleecujobspec import MultipleEcuJobSpec
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
 from .odxlink import DocType, OdxDocFragment, OdxLinkDatabase, OdxLinkId
-from .reopeningfile import open_on_demand
+from .reopeningfile import open_on_demand, open_zip_on_demand
 from .snrefcontext import SnRefContext
 from .vehicleinfospec import VehicleInfoSpec
 
@@ -46,6 +47,8 @@ class Database:
         self.model_version: Version | None = None
         self.use_weakrefs = use_weakrefs
         self.auxiliary_files: OrderedDict[str, IO[bytes]] = OrderedDict()
+        # the PDX files from which the auxiliary files are read
+        self._pdx_file_names: list[str] = []
 
         # create an empty database object
         self._diag_layer_containers = NamedItemList[DiagLayerContainer]()
@@ -69,10 +72,12 @@ class Database:
         if isinstance(pdx_file, ZipFile):
             pdx_zip = pdx_file
         elif isinstance(pdx_file, (str, PathLike)):
-            # this buffer is shared by all files in the archive
-            pdx_zip = ZipFile(open_on_demand(pdx_file, buffer_size=64 * 1024))
+            pdx_zip = open_zip_on_demand(pdx_file)
         else:
             pdx_zip = ZipFile(pdx_file)
+        if isinstance(pdx_zip.filename, str):
+            self._pdx_file_names.append(os.path.abspath(pdx_zip.filename))
+
         for zip_info in pdx_zip.infolist():
             if zip_info.is_dir() or zip_info.filename.endswith("\\"):
                 continue
@@ -95,6 +100,11 @@ class Database:
                 self.short_name = db_short_name
             else:
                 self.add_auxiliary_file(zip_member, pdx_zip.open(zip_member))
+
+    def _is_loaded_from(self, pdx_file_name: Union[str, "PathLike[Any]"]) -> bool:
+        """Check if the auxiliary files are read from this (existing) PDX file"""
+        return any(
+            os.path.exists(x) and os.path.samefile(x, pdx_file_name) for x in self._pdx_file_names)
 
     def add_odx_file(self, odx_file_name: Union[str, "PathLike[Any]"]) -> None:
         self.add_odx_xml_tree(ElementTree.parse(odx_file_name).getroot())
@@ -423,10 +433,12 @@ class Database:
 
         result = copy(self.__dict__)
         result["auxiliary_files"] = copy(result["auxiliary_files"])
+        result["_pdx_file_names"] = []
 
         # replace the contents of the auxiliary files by their content
         for file_name in result["auxiliary_files"]:
             res_aux_file = result["auxiliary_files"][file_name]
+            res_aux_file.seek(0)
             raf_contents = res_aux_file.read()
             res_aux_file.seek(0)
             result["auxiliary_files"][file_name] = raf_contents

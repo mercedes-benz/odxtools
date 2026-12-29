@@ -4,9 +4,11 @@ import html
 import inspect
 import mimetypes
 import os
+import shutil
+import tempfile
 import time
 import zipfile
-from typing import Any
+from typing import IO, Any, Union
 
 import jinja2
 
@@ -16,6 +18,7 @@ from .database import Database
 from .exceptions import OdxError
 from .odxlink import DocType, OdxDocFragment, OdxLinkRef
 from .odxtypes import bool_to_odxstr
+from .reopeningfile import open_zip_on_demand
 
 
 def jinja2_odxraise_helper(msg: str) -> None:
@@ -85,13 +88,43 @@ __templates_dir = os.path.sep.join([os.path.dirname(__module_filename), "templat
 
 
 def write_pdx_file(
-    output_file_name: str,
+    output_file_name: Union[str, "os.PathLike[Any]", IO[bytes]],
     database: Database,
     templates_dir: str = __templates_dir,
 ) -> bool:
     """
     Write an internalized database to a PDX file.
+
+    An existing file is not overwritten before the new content is
+    complete. It is kept if an error occurs, and it can be the PDX file
+    from which the database has been loaded.
     """
+    if not isinstance(output_file_name, (str, os.PathLike)) or not os.path.isfile(output_file_name):
+        _write_pdx_archive(output_file_name, database, templates_dir)
+        return True
+
+    reopen_auxiliary_files = database._is_loaded_from(output_file_name)
+
+    with tempfile.TemporaryFile() as tmp_file:
+        _write_pdx_archive(tmp_file, database, templates_dir)
+        tmp_file.seek(0)
+        # copy the content instead of replacing the file to keep its
+        # permissions and links
+        with open(output_file_name, "wb") as output_file:
+            shutil.copyfileobj(tmp_file, output_file)
+
+    if reopen_auxiliary_files:
+        # the auxiliary files are at other positions in the new file
+        pdx_zip = open_zip_on_demand(output_file_name)
+        for aux_file_name in database.auxiliary_files:
+            zf_name = _auxiliary_member_name(aux_file_name)
+            database.auxiliary_files[aux_file_name] = pdx_zip.open(zf_name)
+
+    return True
+
+
+def _write_pdx_archive(output_file: Union[str, "os.PathLike[Any]", IO[bytes]], database: Database,
+                       templates_dir: str) -> None:
     file_index = []
     written_members: set[str] = set()
 
@@ -110,7 +143,7 @@ def write_pdx_file(
             raise OdxError(f"Duplicate PDX archive member name {member_name!r}")
         written_members.add(normalized)
 
-    with zipfile.ZipFile(output_file_name, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(output_file, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
 
         # write all files in the templates directory
         for root, _, files in os.walk(templates_dir):
@@ -179,6 +212,7 @@ def write_pdx_file(
                 else:
                     mime_type = "application/octet-stream"
 
+            data_file.seek(0)
             with zf.open(zf_name, "w") as out_file:
                 file_index.append((zf_name, creation_date, mime_type))
                 out_file.write(data_file.read())
@@ -333,5 +367,3 @@ def write_pdx_file(
         index_tpl = jinja_env.get_template("index.xml.jinja2")
         text = index_tpl.render(**jinja_vars)
         zf.writestr("index.xml", text)
-
-    return True

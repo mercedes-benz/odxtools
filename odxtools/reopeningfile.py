@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from io import DEFAULT_BUFFER_SIZE, SEEK_SET, BufferedReader, FileIO, RawIOBase
 from pathlib import Path
 from typing import IO, Any, Union
+from zipfile import ZipFile
 
 
 class _ReopeningRawFile(RawIOBase):
@@ -56,3 +57,12 @@ def open_on_demand(file_name: Union[str, "os.PathLike[Any]"],
     The file must not be moved or changed as long as it is used.
     """
     return BufferedReader(_ReopeningRawFile(file_name), buffer_size)
+
+
+def open_zip_on_demand(file_name: Union[str, "os.PathLike[Any]"]) -> ZipFile:
+    """Open a ZIP archive for reading, but close the file after each operation
+
+    The file must not be moved or changed as long as it is used.
+    """
+    # this buffer is shared by all files in the archive
+    return ZipFile(open_on_demand(file_name, buffer_size=64 * 1024))

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from odxtools import loadfile
 from odxtools.database import Database
+from odxtools.exceptions import OdxError
 from odxtools.writepdxfile import write_pdx_file
 
 SOMERSAULT_PDX = "./examples/somersault.pdx"
@@ -121,6 +122,47 @@ class TestLoadFiles(unittest.TestCase):
         write_pdx_file(str(out_path), loadfile.load_pdx_file(self.pdx_path))
         with zipfile.ZipFile(out_path) as zf:
             self.assertEqual(zf.read("flash.bin"), CONTENT)
+
+    def test_write_to_loaded_pdx_file(self) -> None:
+        db = loadfile.load_pdx_file(self.pdx_path)
+        db.add_auxiliary_file("doc/readme.txt", BytesIO(b"readme"))
+        same_file = os.path.join(self.dir, "..", self.dir.name, self.pdx_path.name)
+        # the second time, the auxiliary files are read from the file
+        # which has been written before
+        for _ in range(2):
+            write_pdx_file(same_file, db)
+            with zipfile.ZipFile(self.pdx_path) as zf:
+                self.assertEqual(zf.read("flash.bin"), CONTENT)
+                self.assertEqual(zf.read("readme.txt"), b"readme")
+        self._check_aux_file(db, "flash.bin", self.pdx_path)
+
+    def test_write_to_loaded_zip_file(self) -> None:
+        db = Database()
+        with zipfile.ZipFile(self.pdx_path) as pdx_zip:
+            db.add_pdx_file(pdx_zip)
+            db.refresh()
+            write_pdx_file(self.pdx_path, db)
+        self._check_aux_file(db, "flash.bin", self.pdx_path)
+
+    def test_keep_existing_file_if_writing_fails(self) -> None:
+        db = loadfile.load_pdx_file(self.pdx_path)
+        db.add_auxiliary_file("other/flash.bin", BytesIO())
+        content = self.pdx_path.read_bytes()
+        with self.assertRaisesRegex(OdxError, "Duplicate"):
+            write_pdx_file(str(self.pdx_path), db)
+        self.assertEqual(self.pdx_path.read_bytes(), content)
+
+    def test_write_auxiliary_file_after_reading_it(self) -> None:
+        db = loadfile.load_pdx_file(self.pdx_path)
+        self.assertEqual(db.auxiliary_files["flash.bin"].read(), CONTENT)
+        out_file = BytesIO()
+        write_pdx_file(out_file, db)
+        with zipfile.ZipFile(out_file) as zf:
+            self.assertEqual(zf.read("flash.bin"), CONTENT)
+
+        self.assertEqual(db.auxiliary_files["flash.bin"].read(), CONTENT)
+        db = pickle.loads(pickle.dumps(db))
+        self.assertEqual(db.auxiliary_files["flash.bin"].read(), CONTENT)
 
     def test_pickle(self) -> None:
         db = pickle.loads(pickle.dumps(loadfile.load_pdx_file(self.pdx_path)))
