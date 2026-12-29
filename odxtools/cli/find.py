@@ -19,7 +19,8 @@ def print_summary(odxdb: Database,
                   print_params: bool = False) -> None:
     ecu_names = ecu_variants if ecu_variants else [ecu.short_name for ecu in odxdb.ecus]
     service_db: dict[str, DiagService] = {}
-    service_ecus: dict[str, list[str]] = {}
+    # the inner dictionaries are used as ordered sets of ECU names
+    service_ecus: dict[str, dict[str, None]] = {}
     for ecu_name in ecu_names:
         ecu = odxdb.diag_layers.get(ecu_name)
         if ecu is None:
@@ -30,17 +31,15 @@ def print_summary(odxdb: Database,
             for service_name_search in service_names:
                 for service in ecu.services:
                     if service_name_search.lower() in service.short_name.lower():
-                        ecu_names = service_ecus.get(service.short_name, [])
-                        ecu_names.append(ecu_name)
-                        service_ecus[service.short_name] = ecu_names
+                        service_ecus.setdefault(service.short_name, {})[ecu_name] = None
                         service_db[service.short_name] = service
 
-    for service_name, ecu_names in service_ecus.items():
+    for service_name, matching_ecus in service_ecus.items():
         service = service_db[service_name]
-        display_names = ", ".join(ecu_names)
+        display_names = ", ".join(matching_ecus)
         filler = str.ljust("", len(display_names), "=")
         print(f"\n{filler}")
-        print(f"{', '.join(ecu_names)}")
+        print(display_names)
         print(f"{filler}")
         if isinstance(service, DiagService):
             print_diagnostic_service(
