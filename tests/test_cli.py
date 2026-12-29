@@ -127,6 +127,18 @@ class TestCommandLineTools(unittest.TestCase):
         UtilFunctions.run_find_tool(
             service_names=["headstand"], allow_unknown_bit_lengths=True, verbose=True)
 
+    def test_find_tool_overlapping_service_names(self) -> None:
+        # "session_start" matches both search terms, but each ECU
+        # ought to be listed only once
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            UtilFunctions.run_find_tool(service_names=["session_start", "session"])
+
+        lines = output.getvalue().splitlines()
+        # one heading for session_start and one for session_stop
+        self.assertEqual(lines.count("somersault_lazy, somersault_assiduous"), 2)
+        self.assertNotIn("somersault_lazy, somersault_lazy", output.getvalue())
+
     def test_compare_tool(self) -> None:
 
         UtilFunctions.run_compare_tool()
