@@ -14,25 +14,25 @@
   <CODED-CONST-SNREF SHORT-NAME="{{ prs.coded_const_snref }}" />
   {%- endif %}
   {%- if prs.coded_const_snpathref is not none %}
-  <CODED-CONST-SNPATHREF SHORT-PATH-NAME="{{ prs.coded_const_snpathref }}" />
+  <CODED-CONST-SNPATHREF SHORT-NAME-PATH="{{ prs.coded_const_snpathref }}" />
   {%- endif %}
   {%- if prs.value_snref is not none %}
   <VALUE-SNREF SHORT-NAME="{{ prs.value_snref }}" />
   {%- endif %}
   {%- if prs.value_snpathref is not none %}
-  <VALUE-SNPATHREF SHORT-PATH-NAME="{{ prs.value_snpathref }}" />
+  <VALUE-SNPATHREF SHORT-NAME-PATH="{{ prs.value_snpathref }}" />
   {%- endif %}
   {%- if prs.phys_const_snref is not none %}
   <PHYS-CONST-SNREF SHORT-NAME="{{ prs.phys_const_snref }}" />
   {%- endif %}
   {%- if prs.phys_const_snpathref is not none %}
-  <PHYS-CONST-SNPATHREF SHORT-PATH-NAME="{{ prs.phys_const_snpathref }}" />
+  <PHYS-CONST-SNPATHREF SHORT-NAME-PATH="{{ prs.phys_const_snpathref }}" />
   {%- endif %}
   {%- if prs.table_key_snref is not none %}
   <TABLE-KEY-SNREF SHORT-NAME="{{ prs.table_key_snref }}" />
   {%- endif %}
   {%- if prs.table_key_snpathref is not none %}
-  <TABLE-KEY-SNPATHREF SHORT-PATH-NAME="{{ prs.table_key_snpathref }}" />
+  <TABLE-KEY-SNPATHREF SHORT-NAME-PATH="{{ prs.table_key_snpathref }}" />
   {%- endif %}
 </POS-RESPONSE-SUPPRESSABLE>
 {%- endmacro -%}
@@ -72,5 +72,8 @@
     {%- endfor %}
   </NEG-RESPONSE-REFS>
   {%- endif%}
+  {%- if service.pos_response_suppressible is not none %}
+  {{ printPosResponseSuppressible(service.pos_response_suppressible)|indent(2) }}
+  {%- endif %}
 </DIAG-SERVICE>
 {%- endmacro -%}
