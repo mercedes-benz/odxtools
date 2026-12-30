@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .encoding import Encoding, get_string_encoding
-from .exceptions import DecodeError, odxassert, odxraise, strict_mode
+from .exceptions import DecodeError, odxassert, odxraise
 from .odxtypes import AtomicOdxType, ByteSequence, DataType, ParameterValue
 
 if TYPE_CHECKING:
@@ -148,13 +148,17 @@ class DecodeState:
         # ... string types, ...
         elif base_data_type in (DataType.A_UTF8STRING, DataType.A_ASCIISTRING,
                                 DataType.A_UNICODE2STRING):
-            text_errors = 'strict' if strict_mode else 'replace'
             str_encoding = get_string_encoding(base_data_type, base_type_encoding,
                                                is_highlow_byte_order)
             if str_encoding is not None:
                 if not isinstance(raw_bytes, (bytes, bytearray)):
                     odxraise(f"Expected bytes for string decoding, got {type(raw_bytes).__name__}")
-                internal_value = raw_bytes.decode(str_encoding, errors=text_errors)
+                try:
+                    internal_value = raw_bytes.decode(str_encoding)
+                except UnicodeDecodeError:
+                    odxraise(f"0x{raw_bytes.hex()} is not a valid {str_encoding} string",
+                             DecodeError)
+                    internal_value = raw_bytes.decode(str_encoding, errors="replace")
             else:
                 internal_value = "ERROR"
 

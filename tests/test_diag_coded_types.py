@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from packaging.version import Version
@@ -327,6 +328,27 @@ class TestStandardLengthType(unittest.TestCase):
         internal_value = dct.decode_from_pdu(state)
         self.assertEqual(internal_value, bytes([0x34, 0x56]))
         self.assertEqual(state.cursor_byte_position, 3)
+
+    def test_decode_standard_length_type_invalid_string(self) -> None:
+        for base_data_type, base_type_encoding, coded_message, expected in [
+            (DataType.A_UTF8STRING, None, b"AB\xff\xff", "AB\ufffd\ufffd"),
+            (DataType.A_UNICODE2STRING, None, b"\x00A\xd8\x00", "A\ufffd"),
+            (DataType.A_ASCIISTRING, Encoding.WINDOWS_1252, b"ABC\x81", "ABC\ufffd"),
+        ]:
+            with self.subTest(base_data_type=base_data_type, encoding=base_type_encoding):
+                dct = StandardLengthType(
+                    base_data_type=base_data_type,
+                    base_type_encoding=base_type_encoding,
+                    bit_length=32,
+                )
+                with self.assertRaises(DecodeError):
+                    dct.decode_from_pdu(DecodeState(coded_message))
+
+                # in non-strict mode, the invalid characters are replaced
+                state = DecodeState(coded_message)
+                with patch("odxtools.exceptions.strict_mode", False):
+                    self.assertEqual(dct.decode_from_pdu(state), expected)
+                self.assertEqual(state.cursor_byte_position, 4)
 
     def test_encode_standard_length_type_signed_out_of_range(self) -> None:
         for encoding, min_value, max_value in [
