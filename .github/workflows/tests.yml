@@ -67,15 +67,17 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         # restrict the matrix to the oldest and the latest Python
         # version being supported by odxtools
         python-version: ["3.10", "3"]
 
         # due to the slow windows runners, we refrain from testing every python
-        # version on windows-latest
+        # version on windows-latest and macos-latest
         exclude:
           - os: windows-latest
+            python-version: "3.10"
+          - os: macos-latest
             python-version: "3.10"
 
     runs-on: ${{matrix.os}}
@@ -108,6 +110,10 @@ jobs:
         # we utilize the `coverage` module instead of `pytest-cov`. Line coverage
         # shall be only reported for the odxtools package, i.e., the tests package
         # should be ignored.
+
+        # PowerShell, the default on Windows, only reports the exit code of the
+        # last command, i.e., failing tests would go unnoticed there.
+        shell: bash
         run: |
           coverage run --source=odxtools --omit=tests -m pytest
           coverage report
