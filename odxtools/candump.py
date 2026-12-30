@@ -2,9 +2,12 @@
 import re
 import sys
 from collections.abc import Iterable, Iterator
+from io import StringIO
 
-# the regular expressions are based on the ones used by the log reader
-# of cantools:
+import can
+
+# the regular expression is based on the one used by the log reader of
+# cantools:
 # https://github.com/cantools/cantools/blob/master/src/cantools/logreader.py
 
 # human readable format, e.g.,
@@ -20,31 +23,14 @@ _normal_frame_re = re.compile(
     # `\b` prevents binary data (`-i`) from being read as hexadecimal bytes
     r"(?:remote request|(?P<data>(?:[0-9A-Fa-f]{2}\b *)*))")
 
-# log file format (`-l` and `-L`), e.g.,
-#   (0.123456) can0 123#112233
-#   (0.123456) can0 123##1112233 R
-_log_frame_re = re.compile(
-    r"\([^)]*\)\s*"  # time stamp
-    r"\S+\s+"  # interface
-    r"(?P<can_id>[0-9A-Fa-f]+)#"
-    r"(?:R[0-8]?|(?:#[0-9A-Fa-f])?(?P<data>(?:[0-9A-Fa-f]{2})*))"  # `R`: remote request
-    r"(?:_[9A-F])?"  # raw DLC (only if it is larger than 8)
-    r"(?:\s+[RT])?")  # direction (`-x`)
-
 
 def parse_candump_line(line: str) -> tuple[int, bytes] | None:
     """Extract the CAN ID and the data of a frame from a line printed by `candump`.
 
-    The data of remote requests is empty and the CAN ID of error frames
-    includes the error flag (0x20000000). If the line cannot be
+    The data of remote requests is empty. If the line cannot be
     interpreted, `None` is returned.
     """
-    line = line.strip()
-
-    if m := _log_frame_re.fullmatch(line):
-        return int(m["can_id"], 16), bytes.fromhex(m["data"] or "")
-
-    if m := _normal_frame_re.match(line):
+    if m := _normal_frame_re.match(line.strip()):
         if m["data"] is None:
             return int(m["can_id"], 16), b""
 
@@ -57,7 +43,20 @@ def parse_candump_line(line: str) -> tuple[int, bytes] | None:
         if len(data) == length:
             return int(m["can_id"], 16), data
 
-    return None
+        return None
+
+    # log file format (`-l` and `-L`), e.g.,
+    #   (0.123456) can0 123#112233
+    # the reader stops at the first line which it cannot interpret, so
+    # each line is passed separately
+    try:
+        msg = next(iter(can.CanutilsLogReader(StringIO(line))))
+    except (IndexError, StopIteration, ValueError):
+        return None
+
+    # python-can removes the error flag from the CAN ID
+    can_id = msg.arbitration_id | (0x20000000 if msg.is_error_frame else 0)
+    return can_id, bytes(msg.data)
 
 
 def read_candump(lines: Iterable[str]) -> Iterator[tuple[int, bytes]]:
