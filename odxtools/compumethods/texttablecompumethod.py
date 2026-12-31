@@ -84,12 +84,29 @@ class TexttableCompuMethod(CompuMethod):
         if scale.compu_inverse_value is not None and (civ :=
                                                       scale.compu_inverse_value.value) is not None:
             return civ
-        elif scale.lower_limit is not None and scale.lower_limit._value is not None:
-            return scale.lower_limit._value
-        elif scale.upper_limit is not None and scale.upper_limit._value is not None:
-            return scale.upper_limit._value
+
+        # without a COMPU-INVERSE-VALUE, use a value which the scale
+        # applies to. This takes the interval types of the scale's
+        # limits into account, i.e., for an open lower limit, the
+        # value of the limit itself is not part of the scale.
+        candidates: list[AtomicOdxType] = []
+        lower_value = None if scale.lower_limit is None else scale.lower_limit.value
+        upper_value = None if scale.upper_limit is None else scale.upper_limit.value
+        if lower_value is not None:
+            candidates.append(lower_value)
+            if isinstance(lower_value, int):
+                candidates.append(lower_value + 1)
+        if upper_value is not None:
+            candidates.append(upper_value)
+            if isinstance(upper_value, int):
+                candidates.append(upper_value - 1)
+
+        for candidate in candidates:
+            if scale.applies(candidate):
+                return candidate
 
         odxraise(f"Texttable compu method could not encode '{physical_value!r}'.", EncodeError)
+        return candidates[0] if candidates else cast(None, AtomicOdxType)
 
     def convert_internal_to_physical(self, internal_value: AtomicOdxType) -> AtomicOdxType:
         scales = []
