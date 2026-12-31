@@ -1652,6 +1652,70 @@ class TestDecodingAndEncoding(unittest.TestCase):
 
         self.assertRaises(DecodeError, request.decode, bytes([0x12, 0x34]))
 
+    def test_physical_constant_parameter_float(self) -> None:
+        odxlinks = OdxLinkDatabase()
+        diag_coded_type = StandardLengthType(
+            base_data_type=DataType.A_UINT32,
+            bit_length=8,
+        )
+        dop = DataObjectProperty(
+            odx_id=OdxLinkId("DOP_ID", doc_frags),
+            short_name="DOP",
+            diag_coded_type=diag_coded_type,
+            physical_type=PhysicalType(base_data_type=DataType.A_FLOAT64),
+            compu_method=LinearCompuMethod(
+                category=CompuCategory.LINEAR,
+                compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                    CompuScale(
+                        compu_rational_coeffs=CompuRationalCoeffs(
+                            value_type=DataType.A_FLOAT64,
+                            numerators=[0, 0.1],
+                            denominators=[1],
+                        ),
+                        domain_type=DataType.A_UINT32,
+                        range_type=DataType.A_FLOAT64),
+                ]),
+                internal_type=DataType.A_UINT32,
+                physical_type=DataType.A_FLOAT64,
+            ),
+        )
+        odxlinks.update(dop._build_odxlinks())
+        req_param1 = CodedConstParameter(
+            short_name="SID",
+            diag_coded_type=diag_coded_type,
+            coded_value_raw=str(0x12),
+            byte_position=0,
+        )
+        # 0.3 is encoded as 3, which is decoded as 0.1*3 =
+        # 0.30000000000000004
+        req_param2 = PhysicalConstantParameter(
+            short_name="physical_constant_parameter",
+            physical_constant_value_raw="0.3",
+            dop_ref=OdxLinkRef.from_id(dop.odx_id),
+        )
+        request = Request(
+            odx_id=OdxLinkId("request", doc_frags),
+            short_name="Request",
+            parameters=NamedItemList([req_param1, req_param2]),
+        )
+
+        req_param1._resolve_odxlinks(odxlinks)
+        req_param2._resolve_odxlinks(odxlinks)
+
+        snref_ctx = SnRefContext(use_weakrefs=False)
+        req_param1._resolve_snrefs(snref_ctx)
+        req_param2._resolve_snrefs(snref_ctx)
+
+        coded_message = request.encode()
+        self.assertEqual(coded_message, bytes([0x12, 0x03]))
+
+        param_dict = request.decode(coded_message)
+        self.assertEqual(dict(param_dict), {"SID": 0x12, "physical_constant_parameter": 0.3})
+        self.assertEqual(request.encode(**param_dict), coded_message)
+
+        self.assertRaises(DecodeError, request.decode, bytes([0x12, 0x02]))
+        self.assertRaises(DecodeError, request.decode, bytes([0x12, 0x04]))
+
 
 if __name__ == "__main__":
     unittest.main()
