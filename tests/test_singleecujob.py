@@ -163,6 +163,7 @@ class TestSingleEcuJob(unittest.TestCase):
         output_params = NamedItemList([
             OutputParam(
                 odx_id=OdxLinkId("ID.outputParam", doc_frags),
+                oid="OID.outputParam",
                 semantic="DATA",
                 short_name="outputParam",
                 long_name="The Output Param",
@@ -232,7 +233,7 @@ class TestSingleEcuJob(unittest.TestCase):
                     </INPUT-PARAM>
                 </INPUT-PARAMS>
                 <OUTPUT-PARAMS>
-                    <OUTPUT-PARAM ID="{output_params[0].odx_id.local_id}" SEMANTIC="{output_params[0].semantic}">
+                    <OUTPUT-PARAM ID="{output_params[0].odx_id.local_id}" OID="{output_params[0].oid}" SEMANTIC="{output_params[0].semantic}">
                         <SHORT-NAME>{output_params[0].short_name}</SHORT-NAME>
                         <LONG-NAME>{output_params[0].long_name}</LONG-NAME>
                         <DESC>{output_params[0].description}</DESC>

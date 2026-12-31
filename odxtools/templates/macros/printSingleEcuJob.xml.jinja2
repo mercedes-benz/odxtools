@@ -53,7 +53,6 @@
 
 {%- macro printOutputParam(param) -%}
 <OUTPUT-PARAM {{-peid.printElementIdAttribs(param)}}
-              {{-make_xml_attrib("OID", param.oid)}}
               {{-make_xml_attrib("SEMANTIC", param.semantic)}}>
  {{ peid.printElementIdSubtags(param)|indent(1) }}
  <DOP-BASE-REF {{make_ref_attribs(param.dop_base_ref)}} />
