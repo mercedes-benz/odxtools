@@ -28,6 +28,23 @@ SUB_COMPONENT_DTC_CONNECTOR_XML = """
 </SUB-COMPONENT>
 """
 
+SUB_COMPONENT_PATTERN_XML = """
+<SUB-COMPONENT ID="my_sub_component">
+  <SHORT-NAME>my_sub_component</SHORT-NAME>
+  <SUB-COMPONENT-PATTERNS>
+    <SUB-COMPONENT-PATTERN>
+      <MATCHING-PARAMETERS>
+        <MATCHING-PARAMETER>
+          <EXPECTED-VALUE>1</EXPECTED-VALUE>
+          <DIAG-COMM-SNREF SHORT-NAME="my_service" />
+          <OUT-PARAM-IF-SNREF SHORT-NAME="my_param" />
+        </MATCHING-PARAMETER>
+      </MATCHING-PARAMETERS>
+    </SUB-COMPONENT-PATTERN>
+  </SUB-COMPONENT-PATTERNS>
+</SUB-COMPONENT>
+"""
+
 
 class TestWriteSubComponent(unittest.TestCase):
 
@@ -51,6 +68,13 @@ class TestWriteSubComponent(unittest.TestCase):
         context = OdxDocContext(Version("2.2.0"), DOC_FRAGS)
         sc = SubComponent.from_et(ElementTree.fromstring(SUB_COMPONENT_DTC_CONNECTOR_XML), context)
         self.assertEqual(sc.dtc_connectors[0].dtc_snref, "my_dtc")
+
+        self.assertEqual(self.write_and_read(sc), sc)
+
+    def test_sub_component_pattern_round_trip(self) -> None:
+        context = OdxDocContext(Version("2.2.0"), DOC_FRAGS)
+        sc = SubComponent.from_et(ElementTree.fromstring(SUB_COMPONENT_PATTERN_XML), context)
+        self.assertEqual(sc.sub_component_patterns[0].matching_parameters[0].expected_value, "1")
 
         self.assertEqual(self.write_and_read(sc), sc)
 
