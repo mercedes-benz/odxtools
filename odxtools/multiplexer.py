@@ -7,6 +7,7 @@ from typing_extensions import override
 
 from .complexdop import ComplexDop
 from .compumethods.intervaltype import IntervalType
+from .compumethods.limit import get_interval_candidates
 from .decodestate import DecodeState
 from .encodestate import EncodeState
 from .exceptions import DecodeError, EncodeError, OdxError, odxassert, odxraise, odxrequire
@@ -111,17 +112,7 @@ class Multiplexer(ComplexDop):
         account, i.e., for an open lower limit, the value of the limit
         itself does not select the case.
         """
-        candidates: list[AtomicOdxType] = []
-        lower_value = case.lower_limit.value
-        upper_value = case.upper_limit.value
-        if lower_value is not None:
-            candidates.append(lower_value)
-            if isinstance(lower_value, int):
-                candidates.append(lower_value + 1)
-        if upper_value is not None:
-            candidates.append(upper_value)
-            if isinstance(upper_value, int):
-                candidates.append(upper_value - 1)
+        candidates = get_interval_candidates(case.lower_limit, case.upper_limit)
         if not candidates:
             # both limits are infinite
             candidates.append(0)

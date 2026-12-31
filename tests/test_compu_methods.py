@@ -2,6 +2,7 @@
 import inspect
 import os
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 import jinja2
@@ -1036,6 +1037,81 @@ class TestTexttableCompuMethod(unittest.TestCase):
         with self.assertRaises(DecodeError) as ctx:
             compu_method.convert_internal_to_physical(2)
         self.assertNotIsInstance(ctx.exception, EncodeError)
+
+    def test_encode_respects_interval_types(self) -> None:
+        # without a COMPU-INVERSE-VALUE, a texttable must encode a
+        # value which the scale applies to. The value of an open limit
+        # is not part of the scale.
+        def limit(value: str | None, interval_type: IntervalType) -> Limit:
+            return Limit(value_raw=value, value_type=DataType.A_INT32, interval_type=interval_type)
+
+        intervals = [
+            # (-inf, 0)
+            (limit(None, IntervalType.INFINITE), limit("0", IntervalType.OPEN), "negative"),
+            # [0, 0]
+            (limit("0", IntervalType.CLOSED), limit("0", IntervalType.CLOSED), "zero"),
+            # (0, 100]
+            (limit("0", IntervalType.OPEN), limit("100", IntervalType.CLOSED), "low"),
+            # (100, 200)
+            (limit("100", IntervalType.OPEN), limit("200", IntervalType.OPEN), "high"),
+            # [200, inf)
+            (limit("200", IntervalType.CLOSED), limit(None, IntervalType.INFINITE), "very high"),
+        ]
+        scales = [
+            CompuScale(
+                lower_limit=lower_limit,
+                upper_limit=upper_limit,
+                compu_const=CompuConst(vt=physical, data_type=DataType.A_UNICODE2STRING),
+                domain_type=DataType.A_INT32,
+                range_type=DataType.A_UNICODE2STRING)
+            for lower_limit, upper_limit, physical in intervals
+        ]
+        compu_method = TexttableCompuMethod(
+            category=CompuCategory.TEXTTABLE,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=scales),
+            internal_type=DataType.A_INT32,
+            physical_type=DataType.A_UNICODE2STRING,
+        )
+
+        for physical, internal in [("negative", -1), ("zero", 0), ("low", 1), ("high", 101),
+                                   ("very high", 200)]:
+            self.assertEqual(compu_method.convert_physical_to_internal(physical), internal)
+            self.assertEqual(compu_method.convert_internal_to_physical(internal), physical)
+
+    def test_encode_without_a_value(self) -> None:
+        # an integer scale (0, 1) does not contain any value, and a
+        # scale (-inf, inf) does not say which value to use
+        def limit(value: str | None, interval_type: IntervalType) -> Limit:
+            return Limit(value_raw=value, value_type=DataType.A_INT32, interval_type=interval_type)
+
+        intervals = [
+            (limit("0", IntervalType.OPEN), limit("1", IntervalType.OPEN), "empty"),
+            (limit(None, IntervalType.INFINITE), limit(None, IntervalType.INFINITE), "any"),
+        ]
+        scales = [
+            CompuScale(
+                lower_limit=lower_limit,
+                upper_limit=upper_limit,
+                compu_const=CompuConst(vt=physical, data_type=DataType.A_UNICODE2STRING),
+                domain_type=DataType.A_INT32,
+                range_type=DataType.A_UNICODE2STRING)
+            for lower_limit, upper_limit, physical in intervals
+        ]
+        compu_method = TexttableCompuMethod(
+            category=CompuCategory.TEXTTABLE,
+            compu_internal_to_phys=CompuInternalToPhys(compu_scales=scales),
+            internal_type=DataType.A_INT32,
+            physical_type=DataType.A_UNICODE2STRING,
+        )
+
+        for physical in ["empty", "any", "unknown"]:
+            with self.assertRaises(EncodeError):
+                compu_method.convert_physical_to_internal(physical)
+
+        # in non-strict mode, None is returned if no value can be found
+        with patch("odxtools.exceptions.strict_mode", False):
+            self.assertIsNone(compu_method.convert_physical_to_internal("any"))
+            self.assertIsNone(compu_method.convert_physical_to_internal("unknown"))
 
 
 class TestTabIntpCompuMethod(unittest.TestCase):
