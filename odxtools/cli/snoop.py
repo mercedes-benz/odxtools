@@ -10,6 +10,7 @@ import can
 
 import odxtools.isotp_state_machine as ism
 import odxtools.uds as uds
+from odxtools.diaglayers.diaglayer import DiagLayer
 from odxtools.diaglayers.protocol import Protocol
 from odxtools.exceptions import DecodeError
 from odxtools.isotp_state_machine import IsoTpStateMachine
@@ -225,6 +226,24 @@ def add_subparser(subparsers: SubparsersList) -> None:
     add_cli_arguments(parser)
 
 
+def get_can_id(diag_layer: DiagLayer, getter_name: str, protocol_name: str | None) -> str | None:
+    """Return a CAN ID of a diagnostic layer as a string
+
+    `getter_name` is the name of the method of the diagnostic layer
+    which retrieves the ID. If the layer does not specify the ID,
+    `None` is returned.
+    """
+    getter = getattr(diag_layer, getter_name, None)
+    if getter is None:
+        print(f"ECU variant {diag_layer.short_name} is of type "
+              f"{diag_layer.variant_type.value} and thus does not "
+              f"provide any communication parameters")
+        sys.exit(1)
+
+    can_id = getter(protocol=protocol_name)
+    return None if can_id is None else str(can_id)
+
+
 def run(args: argparse.Namespace) -> None:
     global odx_diag_layer
     odx_database = _parser_utils.load_file(args)
@@ -267,26 +286,10 @@ def run(args: argparse.Namespace) -> None:
 
     # if no can IDs have been explicitly specified, take them from the DL
     if args.rx is None and odx_diag_layer:
-        get_can_rx_id = getattr(odx_diag_layer, "get_can_receive_id", None)
-        if get_can_rx_id is None:
-            print(f"ECU variant {odx_diag_layer.short_name} is of type "
-                  f"{odx_diag_layer.variant_type.value} and thus does not "
-                  f"provide any communication parameters")
-            sys.exit(1)
-
-        rx = get_can_rx_id(protocol=protocol_name)
-        args.rx = None if rx is None else str(rx)
+        args.rx = get_can_id(odx_diag_layer, "get_can_receive_id", protocol_name)
 
     if args.tx is None and odx_diag_layer:
-        get_can_tx_id = getattr(odx_diag_layer, "get_can_send_id", None)
-        if get_can_tx_id is None:
-            print(f"ECU variant {odx_diag_layer.short_name} is of type "
-                  f"{odx_diag_layer.variant_type.value} and thus does not "
-                  f"provide any communication parameters")
-            sys.exit(1)
-
-        tx = get_can_tx_id(protocol=protocol_name)
-        args.tx = None if tx is None else str(tx)
+        args.tx = get_can_id(odx_diag_layer, "get_can_send_id", protocol_name)
 
     if args.rx is None:
         print(f"Could not determine a CAN receive ID.")
