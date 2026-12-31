@@ -10,7 +10,7 @@
 {%- import('macros/printSpecialData.xml.jinja2') as psd %}
 
 {%- macro printDatablock(datablock) -%}
-<DATABLOCK {{peid.printElementIdAttribs(datablock)}} TYPE="{{datablock.data_type}}">
+<DATABLOCK {{peid.printElementIdAttribs(datablock)}} TYPE="{{datablock.data_type|e}}">
   {{ peid.printElementIdSubtags(datablock)|indent(1) }}
   {%- if datablock.logical_block_index is not none %}
   {%- set num_nibbles = (datablock.logical_block_index.bit_length() + 7) // 8 * 2 %}

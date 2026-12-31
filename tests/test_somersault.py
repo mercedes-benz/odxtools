@@ -26,6 +26,7 @@ from odxtools.loadfile import load_pdx_file
 from odxtools.odxlink import OdxLinkId, OdxLinkRef
 from odxtools.odxtypes import DataType
 from odxtools.parameters.nrcconstparameter import NrcConstParameter
+from odxtools.parameters.systemparameter import SystemParameter
 from odxtools.parameters.tablekeyparameter import TableKeyParameter
 from odxtools.parameters.valueparameter import ValueParameter
 from odxtools.physicaltype import PhysicalType
@@ -705,6 +706,41 @@ class TestWritePdx(unittest.TestCase):
         self.assertEqual(eopdu.env_data_desc_snref, env_data_desc.short_name)
         self.assertEqual(odxrequire(eopdu._env_data_desc).short_name, env_data_desc.short_name)
         self.assertIs(eopdu.is_visible_raw, True)
+
+    def test_write_diag_layer_oids(self) -> None:
+        # use a private copy of the database because it gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        for dl in db.diag_layers:
+            dl.diag_layer_raw.oid = f"oid.{dl.short_name}"
+
+        db2 = self._write_and_load(db)
+
+        self.assertEqual([dl.diag_layer_raw.oid for dl in db2.diag_layers],
+                         [f"oid.{dl.short_name}" for dl in db.diag_layers])
+
+    def test_write_param_oids(self) -> None:
+        # use a private copy of the database because it gets modified
+        db = load_pdx_file("./examples/somersault.pdx")
+        request = odxrequire(db.diag_layers.somersault_base_variant.services.session_start.request)
+        params = request.parameters
+        params.sid.oid = "oid.sid"
+        # SYSTEM parameters are written by a separate branch of the template
+        bribe = params.bribe
+        assert isinstance(bribe, ValueParameter)
+        params[params.index(bribe)] = SystemParameter(
+            short_name="bribe",
+            oid="oid.bribe",
+            byte_position=bribe.byte_position,
+            dop_ref=bribe.dop_ref,
+            sysparam="USERID")
+
+        db2 = self._write_and_load(db)
+
+        request2 = odxrequire(
+            db2.diag_layers.somersault_base_variant.services.session_start.request)
+        params2 = request2.parameters
+        self.assertIsInstance(params2.bribe, SystemParameter)
+        self.assertEqual([p.oid for p in params2], ["oid.sid", None, "oid.bribe"])
 
 
 if __name__ == "__main__":

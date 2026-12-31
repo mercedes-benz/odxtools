@@ -46,7 +46,7 @@
  <RELATED-DIAG-COMM-REFS>
   {%- for ref in dc.related_diag_comm_refs %}
   <RELATED-DIAG-COMM-REF {{make_ref_attribs(ref)}}>
-   <RELATION-TYPE>{{ref.relation_type}}</RELATION-TYPE>
+   <RELATION-TYPE>{{ref.relation_type|e}}</RELATION-TYPE>
   </RELATED-DIAG-COMM-REF>
   {%- endfor %}
  </RELATED-DIAG-COMM-REFS>

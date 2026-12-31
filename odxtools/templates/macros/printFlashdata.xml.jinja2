@@ -30,14 +30,14 @@
     {%- if flashdata.encrypt_compress_method.value_type is not none %}
     {#- #} TYPE="{{ flashdata.encrypt_compress_method.value_type.value }}"
     {%- endif %}
-    {#- #}>{{flashdata.encrypt_compress_method.value_raw}}</ENCRYPT-COMPRESS-METHOD>
+    {#- #}>{{flashdata.encrypt_compress_method.value_raw|e}}</ENCRYPT-COMPRESS-METHOD>
   {%- endif %}
   {%- if flashdata.datafile is defined %}
   <DATAFILE {{ make_bool_xml_attrib("LATEBOUND-DATAFILE", flashdata.datafile.latebound_datafile) }}>
-    {#- #}{{flashdata.datafile.value}}
+    {#- #}{{flashdata.datafile.value|e}}
   {#- #}</DATAFILE>
   {%- elif flashdata.data is defined %}
-  <DATA>{{flashdata.data}}</DATA>
+  <DATA>{{flashdata.data|e}}</DATA>
   {%- endif %}
 </FLASHDATA>
 {%- endmacro -%}

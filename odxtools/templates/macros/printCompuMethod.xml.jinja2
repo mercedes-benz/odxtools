@@ -26,7 +26,7 @@
 {%- macro printCompuInverseValue(civ) -%}
 <COMPU-INVERSE-VALUE>
   {%- if civ.v is not none %}
-  <V>{{civ.v}}</V>
+  <V>{{civ.v|e}}</V>
   {%- endif %}
   {%- if civ.vt is not none %}
   <VT>{{civ.vt | e}}</VT>
@@ -37,7 +37,7 @@
 {%- macro printCompuDefaultValue(cdv) -%}
 <COMPU-DEFAULT-VALUE>
   {%- if cdv.v is not none %}
-  <V>{{cdv.v}}</V>
+  <V>{{cdv.v|e}}</V>
   {%- endif %}
   {%- if cdv.vt is not none %}
   <VT>{{cdv.vt | e}}</VT>
@@ -62,7 +62,7 @@
   {%- if cs.compu_const is not none %}
   <COMPU-CONST>
     {%- if cs.compu_const.v is not none %}
-    <V>{{cs.compu_const.v}}</V>
+    <V>{{cs.compu_const.v|e}}</V>
     {%- endif %}
     {%- if cs.compu_const.vt is not none %}
     <VT>{{cs.compu_const.vt | e}}</VT>
@@ -91,14 +91,14 @@
 
 {%- macro printProgCode(pc) -%}
 <PROG-CODE>
-  <CODE-FILE>{{pc.code_file}}</CODE-FILE>
+  <CODE-FILE>{{pc.code_file|e}}</CODE-FILE>
   {%- if pc.encryption is not none %}
-  <ENCRYPTION>{{pc.encryption}}</ENCRYPTION>
+  <ENCRYPTION>{{pc.encryption|e}}</ENCRYPTION>
   {%- endif %}
-  <SYNTAX>{{pc.syntax}}</SYNTAX>
-  <REVISION>{{pc.revision}}</REVISION>
-  {%- if pc.entry_point is not none %}
-  <ENTRYPOINT>{{pc.entrypoint}}</ENTRYPOINT>
+  <SYNTAX>{{pc.syntax|e}}</SYNTAX>
+  <REVISION>{{pc.revision|e}}</REVISION>
+  {%- if pc.entrypoint is not none %}
+  <ENTRYPOINT>{{pc.entrypoint|e}}</ENTRYPOINT>
   {%- endif %}
   {%- if pc.library_refs %}
   <LIBRARY-REFS>

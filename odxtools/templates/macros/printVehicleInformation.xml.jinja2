@@ -9,7 +9,7 @@
 
 
 {%- macro printVehicleInformation(vehicle_information) -%}
-<VEHICLE-INFORMATION>
+<VEHICLE-INFORMATION {{-peid.printElementIdAttribs(vehicle_information)}}>
   {{peid.printElementIdSubtags(vehicle_information)|indent(2) }}
   {%- if vehicle_information.info_component_refs %}
   <INFO-COMPONENT-REFS>
@@ -89,7 +89,7 @@
       {%- endif %}
       {%- if logical_link.link_type.value == "GATEWAY-LOGICAL-LINK" %}
       {%- if logical_link.semantic is not none %}
-      <SEMANTIC>{{logical_link.semantic}}</SEMANTIC>
+      <SEMANTIC>{{logical_link.semantic|e}}</SEMANTIC>
       {%- endif %}
       {%- endif %}
     </LOGICAL-LINK>

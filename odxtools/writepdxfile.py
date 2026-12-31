@@ -39,7 +39,7 @@ def make_xml_attrib(attrib_name: str, attrib_val: Any | None) -> str:
     if attrib_val is None:
         return ""
 
-    return f' {attrib_name}="{html.escape(attrib_val)}"'
+    return f' {attrib_name}="{html.escape(str(attrib_val))}"'
 
 
 def make_bool_xml_attrib(attrib_name: str, attrib_val: bool | None) -> str:
@@ -76,10 +76,10 @@ def make_ref_attribs(jinja_vars: dict[str, Any], ref: OdxLinkRef) -> str:
 
     for ref_frag in ref.ref_docs:
         if ref_frag in cur_docfrags:
-            return f"ID-REF=\"{ref.ref_id}\""
+            return f"ID-REF=\"{html.escape(ref.ref_id)}\""
 
     docfrag = ref.ref_docs[-1]
-    return f"ID-REF=\"{ref.ref_id}\" DOCREF=\"{docfrag.doc_name}\" DOCTYPE=\"{docfrag.doc_type.value}\""
+    return f"ID-REF=\"{html.escape(ref.ref_id)}\" DOCREF=\"{html.escape(docfrag.doc_name)}\" DOCTYPE=\"{docfrag.doc_type.value}\""
 
 
 __module_filename = inspect.getsourcefile(odxtools)

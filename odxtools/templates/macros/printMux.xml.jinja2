@@ -27,7 +27,7 @@
     <STRUCTURE-REF {{make_ref_attribs(mux.default_case.structure_ref)}}/>
     {%- endif %}
     {%- if mux.default_case.structure_snref is not none %}
-    <STRUCTURE-SNREF SHORT_NAME="{{mux.default_case.structure_snref}}"/>
+    <STRUCTURE-SNREF SHORT-NAME="{{mux.default_case.structure_snref}}"/>
     {%- endif %}
   </DEFAULT-CASE>
   {%- endif %}
@@ -40,7 +40,7 @@
       <STRUCTURE-REF {{make_ref_attribs(case.structure_ref)}}/>
       {%- endif %}
       {%- if case.structure_snref is not none %}
-      <STRUCTURE-SNREF SHORT_NAME="{{case.structure_snref}}"/>
+      <STRUCTURE-SNREF SHORT-NAME="{{case.structure_snref}}"/>
       {%- endif %}
       {{ pcm.printLimit("LOWER-LIMIT", case.lower_limit) }}
       {{ pcm.printLimit("UPPER-LIMIT", case.upper_limit) }}

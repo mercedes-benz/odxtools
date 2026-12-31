@@ -19,7 +19,7 @@
 {%- import('macros/printSpecialData.xml.jinja2') as psd %}
 
 {%- macro printDiagLayerAttribs(dl) -%}
-{#- #} {{-peid.printElementIdAttribs(dl)}}{# -#}
+{#- #} {{-peid.printElementIdAttribs(dl.diag_layer_raw)}}{# -#}
 {%- endmacro -%}
 
 {%- macro printDiagLayerSubtags(dl) -%}
