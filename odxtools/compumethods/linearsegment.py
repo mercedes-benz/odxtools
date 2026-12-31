@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: MIT
+import math
+import sys
 from dataclasses import dataclass
 
 from ..exceptions import odxraise, odxrequire
 from ..odxtypes import AtomicOdxType, DataType
 from .compuscale import CompuScale
+from .intervaltype import IntervalType
 from .limit import Limit
 
 
@@ -160,14 +163,50 @@ class LinearSegment:
                 return False
 
         if self._physical_lower_limit is not None and \
-           not self._physical_lower_limit.complies_to_lower(physical_value):
+           not self._physical_lower_limit.complies_to_lower(physical_value) and \
+           not self.__is_at_closed_physical_limit(physical_value, self._physical_lower_limit):
             return False
 
         if self._physical_upper_limit is not None and \
-           not self._physical_upper_limit.complies_to_upper(physical_value):
+           not self._physical_upper_limit.complies_to_upper(physical_value) and \
+           not self.__is_at_closed_physical_limit(physical_value, self._physical_upper_limit):
             return False
 
         return True
+
+    def __is_at_closed_physical_limit(self, physical_value: AtomicOdxType, limit: Limit) -> bool:
+        """Returns True iff the value is a closed physical limit up to
+        rounding
+
+        The physical limits are computed from the internal ones using
+        floating point arithmetic, e.g., 0.1*7 = 0.7000000000000001.
+        Parsing the coefficients and the value as well as each
+        operation round by at most eps/2, so for a value that is
+        exactly at the limit, `(offset + factor*x)/denominator` and
+        the value differ by less than
+        `4*eps*(|limit| + |offset/denominator|)`.
+        """
+        if limit.interval_type not in (None, IntervalType.CLOSED):
+            return False
+
+        # for float internal types, such a value would be converted
+        # to an internal value slightly outside of the internal limits
+        if self.internal_type not in [
+                DataType.A_INT32,
+                DataType.A_UINT32,
+        ]:
+            return False
+
+        limit_value = limit.value
+        if not isinstance(limit_value, float) or not isinstance(physical_value, (int, float)):
+            return False
+
+        tolerance = 4 * sys.float_info.epsilon * (
+            abs(limit_value) + abs(self.offset / self.denominator))
+        if not math.isfinite(tolerance):
+            return False
+
+        return abs(physical_value - limit_value) <= tolerance
 
     def internal_applies(self, internal_value: AtomicOdxType) -> bool:
         """Returns True iff the segment is applicable to a given internal value"""
