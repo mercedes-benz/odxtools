@@ -3,11 +3,12 @@
  # SPDX-License-Identifier: MIT
 -#}
 
+{%- import('macros/printDOP.xml.jinja2') as pdop %}
 {%- import('macros/printElementId.xml.jinja2') as peid %}
 
 {%- macro printEnvDataDesc(env_data_desc) %}
 <ENV-DATA-DESC {{-peid.printElementIdAttribs(env_data_desc)}}>
-  {{ peid.printElementIdSubtags(env_data_desc)|indent(1) }}
+  {{- pdop.printComplexDopSubtags(env_data_desc)|indent(1) }}
   {%- if env_data_desc.param_snref is not none %}
   <PARAM-SNREF SHORT-NAME="{{env_data_desc.param_snref}}"/>
   {%- endif %}
@@ -18,6 +19,12 @@
     {%- for env_data_ref in env_data_desc.env_data_refs %}
     <ENV-DATA-REF {{make_ref_attribs(env_data_ref)}}/>
     {%- endfor %}
+    {%- if not env_data_desc.env_data_refs %}
+    {#- ODX 2.0 nests the ENV-DATAs here. They are written as part of the DIAG-DATA-DICTIONARY-SPEC #}
+    {%- for env_data in env_data_desc.env_datas %}
+    <ENV-DATA-REF {{- make_xml_attrib("ID-REF", env_data.odx_id.local_id) }}/>
+    {%- endfor %}
+    {%- endif %}
   </ENV-DATA-REFS>
 </ENV-DATA-DESC>
 {%- endmacro -%}
