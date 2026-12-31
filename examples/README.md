@@ -17,4 +17,14 @@ You should see the below output for a successful validation.
 $ xmllint --schema schema/odx.xsd --noout somersault.odx-d
 somersault.odx-d validates
 ```
- 
+
+# Checking That a PDX File Is Written Without Losses
+
+`pdxroundtrip.py` loads a PDX file, writes it, loads the result and prints every difference between the
+two database objects. Its exit code is 1 if there are any. Data that is ignored when the PDX file is loaded
+cannot be detected this way.
+
+```bash
+$ python3 examples/pdxroundtrip.py examples/somersault.pdx
+0 difference(s) found in 'examples/somersault.pdx'
+```
