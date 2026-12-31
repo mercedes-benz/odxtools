@@ -9,7 +9,7 @@
 
 
 {%- macro printVehicleInformation(vehicle_information) -%}
-<VEHICLE-INFORMATION>
+<VEHICLE-INFORMATION {{-peid.printElementIdAttribs(vehicle_information)}}>
   {{peid.printElementIdSubtags(vehicle_information)|indent(2) }}
   {%- if vehicle_information.info_component_refs %}
   <INFO-COMPONENT-REFS>

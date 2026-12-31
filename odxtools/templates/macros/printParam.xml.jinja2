@@ -15,10 +15,11 @@
        xsi:type="{{param.parameter_type}}">
 {%- elif param.parameter_type == "SYSTEM" %}
 <PARAM {{ semattrib }}
+  {{-peid.printElementIdAttribs(param)}}
   {{- make_xml_attrib("SYSPARAM", param.sysparam) }}
   xsi:type="{{param.parameter_type}}">
 {%- else %}
-<PARAM {{ semattrib }} xsi:type="{{param.parameter_type}}">
+<PARAM {{ semattrib }} {{-peid.printElementIdAttribs(param)}} xsi:type="{{param.parameter_type}}">
 {%- endif%}
  {{ peid.printElementIdSubtags(param)|indent(1) }}
  {{- psd.printSpecialDataGroups(param.sdgs)|indent(1, first=True) }}
