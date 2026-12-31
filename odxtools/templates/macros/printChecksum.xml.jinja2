@@ -18,7 +18,7 @@
   <COMPRESSED-SIZE>{{ checksum.compressed_size }}</COMPRESSED-SIZE>
   {%- endif %}
   {%- if checksum.checksum_alg is not none %}
-  <CHECKSUM-ALG>{{checksum.checksum_alg}}</CHECKSUM-ALG>
+  <CHECKSUM-ALG>{{checksum.checksum_alg|e}}</CHECKSUM-ALG>
   {%- endif %}
   {%- if checksum.source_end_address is not none %}
   {%- set num_nibbles = (checksum.source_end_address.bit_length() + 7) // 8 * 2 %}
@@ -31,6 +31,6 @@
     {%- if checksum.checksum_result.value_type is not none %}
     {#- #} TYPE="{{ checksum.checksum_result.value_type.value }}"
     {%- endif %}
-    {#- #}>{{checksum.checksum_result.value_raw}}</CHECKSUM-RESULT>
+    {#- #}>{{checksum.checksum_result.value_raw|e}}</CHECKSUM-RESULT>
 </CHECKSUM>
 {%- endmacro -%}

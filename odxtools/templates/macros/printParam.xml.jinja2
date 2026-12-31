@@ -35,16 +35,16 @@
  <BYTE-LENGTH>{{param.byte_length}}</BYTE-LENGTH>
 {%- endif %}
 {%- if param.coded_value_raw is defined %}
- <CODED-VALUE>{{param.coded_value_raw}}</CODED-VALUE>
+ <CODED-VALUE>{{param.coded_value_raw|e}}</CODED-VALUE>
 {%- elif param.coded_values_raw is defined %}
  <CODED-VALUES>
  {%- for coded_value_raw in param.coded_values_raw %}
-  <CODED-VALUE>{{coded_value_raw}}</CODED-VALUE>
+  <CODED-VALUE>{{coded_value_raw|e}}</CODED-VALUE>
  {%- endfor %}
  </CODED-VALUES>
 {%- endif %}
 {%- if param.physical_constant_value_raw is defined %}
- <PHYS-CONSTANT-VALUE>{{param.physical_constant_value_raw}}</PHYS-CONSTANT-VALUE>
+ <PHYS-CONSTANT-VALUE>{{param.physical_constant_value_raw|e}}</PHYS-CONSTANT-VALUE>
 {%- endif %}
 {%- if param.physical_default_value_raw is defined and param.physical_default_value_raw is not none %}
  <PHYSICAL-DEFAULT-VALUE>{{param.physical_default_value_raw | e}}</PHYSICAL-DEFAULT-VALUE>

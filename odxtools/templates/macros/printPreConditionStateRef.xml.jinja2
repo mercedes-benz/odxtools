@@ -6,7 +6,7 @@
 {%- macro printPreConditionStateRef(ps_ref) -%}
 <PRE-CONDITION-STATE-REF {{make_ref_attribs(ps_ref)}}>
   {%- if ps_ref.value is not none %}
-  <VALUE>{{ ps_ref.value }}</VALUE>
+  <VALUE>{{ ps_ref.value|e }}</VALUE>
   {%- endif %}
   {%- if ps_ref.in_param_if_snref is not none %}
   <IN-PARAM-IF-SNREF SHORT-NAME="{{ ps_ref.in_param_if_snref }}" />

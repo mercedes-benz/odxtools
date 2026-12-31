@@ -1,3 +1,4 @@
+import html
 from dataclasses import dataclass, field
 from typing import Optional
 from xml.etree import ElementTree
@@ -22,7 +23,7 @@ class Description:
             return None
 
         # Extract the contents of the tag as an XHTML string.
-        raw_string = et_element.text or ""
+        raw_string = html.escape(et_element.text or "", quote=False)
         for e in et_element:
             if e.tag == "EXTERNAL-DOCS":
                 break

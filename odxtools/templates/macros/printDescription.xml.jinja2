@@ -6,14 +6,14 @@
 {%- macro printDescription(desc) %}
 {%- if desc is not none %}
 <DESC {{- make_xml_attrib("TI", desc.text_identifier)}}>{{desc.text}}
-{%- if desc.external_docs %}
+{%- if desc.external_docs -%}
 <EXTERNAL-DOCS>
  {%- for ed in desc.external_docs %}
- {%- if ed.description is none %}}
- <EXTERNAL-DOC HREF="{{ed.href}}" />
- {%- else %}}
- <EXTERNAL-DOC HREF="{{ed.href}}">{{ed.description}}</EXTERNAL-DOC>
- {%- endif %}}
+ {%- if ed.description is none %}
+ <EXTERNAL-DOC HREF="{{ed.href|e}}" />
+ {%- else %}
+ <EXTERNAL-DOC HREF="{{ed.href|e}}">{{ed.description|e}}</EXTERNAL-DOC>
+ {%- endif %}
  {%- endfor %}
 </EXTERNAL-DOCS>
 {%- endif -%}

@@ -36,7 +36,7 @@
     {%- if config_record.config_id.value_type is not none %}
       {#- #} TYPE="{{ config_record.config_id.value_type.value }}"
       {%- endif %}
-      {#- #}>{{config_record.config_id.value}}</CONFIG-ID>
+      {#- #}>{{config_record.config_id.value_raw|e}}</CONFIG-ID>
   {%- endif %}
   {%- if config_record.data_records %}
   <DATA-RECORDS>

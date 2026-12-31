@@ -9,7 +9,7 @@
 <DYNAMIC-ENDMARKER-FIELD {{- pf.printFieldAttribs(demf) }}{#- #}>
  {{- pf.printFieldSubtags(demf)|indent(1) }}
  <DYN-END-DOP-REF {{make_ref_attribs(demf.dyn_end_dop_ref)}}>
-   <TERMINATION-VALUE>{{demf.dyn_end_dop_ref.termination_value_raw}}</TERMINATION-VALUE>
+   <TERMINATION-VALUE>{{demf.dyn_end_dop_ref.termination_value_raw|e}}</TERMINATION-VALUE>
  </DYN-END-DOP-REF>
 </DYNAMIC-ENDMARKER-FIELD>
 {%- endmacro -%}
