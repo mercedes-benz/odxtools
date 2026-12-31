@@ -66,7 +66,7 @@ vehicle_info_spec_xml_str = """<?xml version="1.0" encoding="UTF-8" standalone="
           </INFO-COMPONENT>
         </INFO-COMPONENTS>
         <VEHICLE-INFORMATIONS>
-          <VEHICLE-INFORMATION>
+          <VEHICLE-INFORMATION OID="oid.coach_info">
             <SHORT-NAME>coach_info</SHORT-NAME>
             <INFO-COMPONENT-REFS>
               <INFO-COMPONENT-REF ID-REF="vis.ic.oem" />
@@ -195,6 +195,7 @@ def test_create_vehicle_info_spec_from_et() -> None:
     assert len(vehicle_info_spec.vehicle_informations) == 1
     vi = vehicle_info_spec.vehicle_informations.coach_info
 
+    assert vi.oid == "oid.coach_info"
     assert isinstance(vi.info_components.Hansom, Oem)
 
     assert len(vi.vehicle_connectors) == 1
