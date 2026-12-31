@@ -119,7 +119,7 @@
  <UNIT-REF {{make_ref_attribs(dop.unit_ref)}} />
  {%- endif %}
  {%- if dop.physical_constr %}
- {{- printInternalConstr(dop.internal_constr, True)|indent(1) }}
+ {{- printInternalConstr(dop.physical_constr, True)|indent(1) }}
  {%- endif %}
 </DATA-OBJECT-PROP>
 {%- endmacro %}
