@@ -103,16 +103,9 @@ class BasicStructure(ComplexDop):
         composite_codec_encode_into_pdu(self, physical_value, encode_state)
 
         if self.byte_size is not None:
-            actual_len = encode_state.cursor_byte_position - orig_pos
-
-            if actual_len < self.byte_size:
-                # Padding bytes are needed. We add an empty object at
-                # the position directly after the structure and let
-                # EncodeState add the padding as needed.
-                encode_state.cursor_byte_position = orig_pos + self.byte_size
-                # Padding bytes needed. these count as "used".
-                encode_state.coded_message += b"\x00" * (self.byte_size - actual_len)
-                encode_state.used_mask += b"\xff" * (self.byte_size - actual_len)
+            end_pos = orig_pos + self.byte_size
+            if encode_state.cursor_byte_position < end_pos:
+                encode_state.pad_to(end_pos)
 
     @override
     def decode_from_pdu(self, decode_state: DecodeState) -> ParameterValue:

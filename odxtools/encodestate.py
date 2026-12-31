@@ -396,6 +396,20 @@ class EncodeState:
 
         self.cursor_byte_position += len(new_data)
 
+    def pad_to(self, byte_position: int) -> None:
+        """Move the cursor to an absolute position
+
+        Bytes which are missing in front of this position are added as
+        padding, existing ones are left alone. The latter is relevant
+        if the most recently encoded parameter is not the one which is
+        located furthest behind.
+        """
+        n = byte_position - len(self.coded_message)
+        # added padding bytes count as "used"
+        self.coded_message += b"\x00" * n
+        self.used_mask += b"\xff" * n
+        self.cursor_byte_position = byte_position
+
     @staticmethod
     def __encode_bcd_p(value: int) -> int:
         result = 0
