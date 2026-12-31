@@ -7,6 +7,7 @@ from typing_extensions import override
 from .decodestate import DecodeState
 from .diagcodedtype import DctType, DiagCodedType
 from .encodestate import EncodeState
+from .encoding import Encoding
 from .exceptions import odxassert, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
 from .odxtypes import AtomicOdxType, BytesTypes, DataType, odxstr_to_bool
@@ -80,9 +81,29 @@ class StandardLengthType(DiagCodedType):
 
         return used_mask.to_bytes(sz, "big")
 
+    def __get_unmasked_bit_length(self) -> int:
+        """Returns the number of bits of the value before a mask is applied"""
+        if self.bit_mask is not None and self.is_condensed:
+            return max(self.bit_length, self.bit_mask.bit_length())
+
+        return self.bit_length
+
     def __apply_mask(self, internal_value: AtomicOdxType) -> AtomicOdxType:
         if self.bit_mask is None:
             return internal_value
+
+        if (self.base_data_type == DataType.A_INT32 and isinstance(internal_value, int) and
+                internal_value < 0):
+            # the mask applies to the encoded bits. Python's bitwise
+            # operators treat negative integers as two's complement,
+            # i.e., the other encodings must be converted first.
+            bit_length = self.__get_unmasked_bit_length()
+            if self.base_type_encoding == Encoding.ONEC:
+                internal_value -= 1
+            elif self.base_type_encoding == Encoding.SM:
+                sign_bit = (1 << bit_length) >> 1
+                internal_value = sign_bit + abs(internal_value)
+            internal_value &= (1 << bit_length) - 1
 
         if self.is_condensed:
             int_value: int
@@ -177,11 +198,24 @@ class StandardLengthType(DiagCodedType):
 
     @override
     def decode_from_pdu(self, decode_state: DecodeState) -> AtomicOdxType:
+        is_masked_signed = self.bit_mask is not None and self.base_data_type == DataType.A_INT32
+
+        # the mask applies to the encoded bits, so the sign of masked
+        # integers must be determined after the mask has been handled
         raw_value = decode_state.extract_atomic_value(
             bit_length=self.bit_length,
-            base_data_type=self.base_data_type,
-            base_type_encoding=self.base_type_encoding,
+            base_data_type=DataType.A_UINT32 if is_masked_signed else self.base_data_type,
+            base_type_encoding=None if is_masked_signed else self.base_type_encoding,
             is_highlow_byte_order=self.is_highlow_byte_order)
         internal_value = self.__unapply_mask(raw_value)
+
+        if is_masked_signed and isinstance(internal_value, int):
+            bit_length = self.__get_unmasked_bit_length()
+            unmasked_bytes = internal_value.to_bytes((bit_length + 7) // 8, "big")
+            return DecodeState(unmasked_bytes).extract_atomic_value(
+                bit_length=bit_length,
+                base_data_type=self.base_data_type,
+                base_type_encoding=self.base_type_encoding,
+                is_highlow_byte_order=True)
 
         return internal_value
