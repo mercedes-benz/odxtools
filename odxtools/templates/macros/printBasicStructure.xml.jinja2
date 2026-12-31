@@ -7,7 +7,7 @@
 {%- import('macros/printParam.xml.jinja2') as pp %}
 
 {%- macro printBasicStructureSubtags(st) %}
- {{ pdop.printComplexDopSubtags(st)|indent(1) }}
+ {{- pdop.printComplexDopSubtags(st) }}
 {%- if st.byte_size is not none %}
  <BYTE-SIZE>{{st.byte_size}}</BYTE-SIZE>
 {%- endif %}

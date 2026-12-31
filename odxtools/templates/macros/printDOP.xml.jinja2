@@ -86,13 +86,12 @@
 {%- endmacro -%}
 
 {%- macro printDopBaseAttribs(dop) %}
-{{- make_xml_attrib("ID", dop.odx_id.local_id) }}
-{{- make_xml_attrib("OID", dop.oid) }}
+{{- peid.printElementIdAttribs(dop) }}
 {%- endmacro %}
 
 {%- macro printDopBaseSubtags(dop) %}
  {{ peid.printElementIdSubtags(dop)|indent(1) }}
- {%- if dop.admin_data %}
+ {%- if dop.admin_data is not none %}
  {{ pad.printAdminData(dop.admin_data)|indent(1) }}
  {%- endif %}
  {{- psd.printSpecialDataGroups(dop.sdgs)|indent(1) }}

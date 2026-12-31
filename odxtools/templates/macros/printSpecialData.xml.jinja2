@@ -6,14 +6,8 @@
 {%- import('macros/printElementId.xml.jinja2') as peid %}
 
 {%- macro printSpecialData(sd) -%}
-<SD
- {%- if sd.semantic_info is not none %}
-{#- #} SI="{{sd.semantic_info|e}}"
- {%- endif %}
- {%- if sd.text_identifier is not none %}
-{#- #} TI="{{sd.text_identifier|e}}"
- {%- endif %}
- {#- -#}>{{sd.value|e}}</SD>
+<SD {{- make_xml_attrib("SI", sd.semantic_info) }}
+    {{- make_xml_attrib("TI", sd.text_identifier) }}{#- #}>{{sd.value|e}}</SD>
 {%- endmacro %}
 
 {%- macro printSdgCaption(sdg_caption) -%}

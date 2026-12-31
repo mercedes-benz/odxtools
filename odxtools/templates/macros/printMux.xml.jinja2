@@ -8,7 +8,7 @@
 {%- import('macros/printDOP.xml.jinja2') as pdop %}
 
 {%- macro printMux(mux) %}
-<MUX {{-peid.printElementIdAttribs(mux)}}
+<MUX {{-pdop.printComplexDopAttribs(mux)}}
      {{-make_bool_xml_attrib("IS-VISIBLE", mux.is_visible_raw)}}
      {#- #}>
   {{- pdop.printComplexDopSubtags(mux)|indent(1) }}

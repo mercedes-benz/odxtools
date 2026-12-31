@@ -4,10 +4,9 @@
 -#}
 
 {%- import('macros/printBasicStructure.xml.jinja2') as pbs %}
-{%- import('macros/printElementId.xml.jinja2') as peid %}
 
 {%- macro printStructure(st) -%}
-<STRUCTURE {{-peid.printElementIdAttribs(st)}}
+<STRUCTURE {{-pbs.printBasicStructureAttribs(st)}}
            {{- make_bool_xml_attrib("IS-VISIBLE", st.is_visible_raw) }}{#- #}>
  {{- pbs.printBasicStructureSubtags(st) }}
 </STRUCTURE>
