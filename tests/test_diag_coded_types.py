@@ -350,6 +350,37 @@ class TestStandardLengthType(unittest.TestCase):
                     self.assertEqual(dct.decode_from_pdu(state), expected)
                 self.assertEqual(state.cursor_byte_position, 4)
 
+    def test_encode_standard_length_type_short_value(self) -> None:
+        # values which are shorter than the field must not be
+        # silently padded with leading zeros
+        cases: list[tuple[DataType, bool, str | bytes, bytes]] = [
+            (DataType.A_ASCIISTRING, True, "AB", b"AB\x00\x00"),
+            (DataType.A_UTF8STRING, True, "AB", b"AB\x00\x00"),
+            (DataType.A_UNICODE2STRING, True, "A", b"\x00A\x00\x00"),
+            (DataType.A_UNICODE2STRING, False, "A", b"A\x00\x00\x00"),
+            (DataType.A_BYTEFIELD, True, b"AB", b"AB\x00\x00"),
+        ]
+        for base_data_type, is_highlow, value, expected in cases:
+            with self.subTest(base_data_type=base_data_type, is_highlow=is_highlow):
+                dct = StandardLengthType(
+                    base_data_type=base_data_type,
+                    bit_length=32,
+                    is_highlow_byte_order_raw=is_highlow,
+                )
+                self.assertRaises(EncodeError, dct.encode_into_pdu, value, EncodeState())
+
+                # in non-strict mode, the value is padded at the end
+                state = EncodeState()
+                with patch("odxtools.exceptions.strict_mode", False):
+                    dct.encode_into_pdu(value, state)
+                self.assertEqual(bytes(state.coded_message), expected)
+
+                # a value which fills the field is encoded as it is
+                full_value = dct.decode_from_pdu(DecodeState(expected))
+                state = EncodeState()
+                dct.encode_into_pdu(full_value, state)
+                self.assertEqual(bytes(state.coded_message), expected)
+
     def test_encode_standard_length_type_signed_out_of_range(self) -> None:
         for encoding, min_value, max_value in [
             (Encoding.TWOC, -128, 127),
