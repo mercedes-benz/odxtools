@@ -419,6 +419,60 @@ class TestLinearCompuMethod(unittest.TestCase):
         self.assertTrue(compu_method.is_valid_physical_value(-10))
         self.assertFalse(compu_method.is_valid_physical_value(-9))
 
+    def test_linear_compu_method_physical_limits_rounding(self) -> None:
+
+        def create_compu_method(numerators: list[float],
+                                lower: str,
+                                upper: str,
+                                interval_type: IntervalType | None = None) -> LinearCompuMethod:
+            return LinearCompuMethod(
+                category=CompuCategory.LINEAR,
+                compu_internal_to_phys=CompuInternalToPhys(compu_scales=[
+                    CompuScale(
+                        lower_limit=Limit(
+                            value_raw=lower,
+                            value_type=DataType.A_UINT32,
+                            interval_type=interval_type),
+                        upper_limit=Limit(
+                            value_raw=upper,
+                            value_type=DataType.A_UINT32,
+                            interval_type=interval_type),
+                        compu_rational_coeffs=CompuRationalCoeffs(
+                            value_type=DataType.A_FLOAT64,
+                            numerators=numerators,
+                            denominators=[1],
+                        ),
+                        domain_type=DataType.A_UINT32,
+                        range_type=DataType.A_FLOAT64),
+                ]),
+                internal_type=DataType.A_UINT32,
+                physical_type=DataType.A_FLOAT64)
+
+        # f: [7, 160] -> [0.7, 16], f(x) = 0.1*x. In floating point,
+        # 0.1*7 is 0.7000000000000001, i.e., slightly larger than 0.7
+        compu_method = create_compu_method([0, 0.1], "7", "160")
+        self.assertTrue(compu_method.is_valid_physical_value(0.7))
+        self.assertEqual(compu_method.convert_physical_to_internal(0.7), 7)
+        self.assertFalse(compu_method.is_valid_physical_value(0.6999999999))
+
+        # f: [0, 3] -> [0, 0.9], f(x) = 0.3*x. 0.3*3 is 0.8999999999999999
+        compu_method = create_compu_method([0, 0.3], "0", "3")
+        self.assertTrue(compu_method.is_valid_physical_value(0.9))
+        self.assertEqual(compu_method.convert_physical_to_internal(0.9), 3)
+        self.assertFalse(compu_method.is_valid_physical_value(0.9000000001))
+
+        # f: [3, 10] -> [0, 0.7], f(x) = 0.1*x - 0.3. -0.3 + 0.1*3 is
+        # 5.551115123125783e-17
+        compu_method = create_compu_method([-0.3, 0.1], "3", "10")
+        self.assertTrue(compu_method.is_valid_physical_value(0.0))
+        self.assertEqual(compu_method.convert_physical_to_internal(0.0), 3)
+
+        # the limits of open intervals are still excluded
+        compu_method = create_compu_method([0, 0.1], "7", "160", IntervalType.OPEN)
+        self.assertFalse(compu_method.is_valid_physical_value(0.7))
+        compu_method = create_compu_method([0, 0.3], "0", "3", IntervalType.OPEN)
+        self.assertFalse(compu_method.is_valid_physical_value(0.9))
+
     def test_linear_compu_method_negative_denominator(self) -> None:
 
         def create_compu_method(numerators: list[float],
