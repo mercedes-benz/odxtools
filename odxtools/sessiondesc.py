@@ -5,13 +5,15 @@ from xml.etree import ElementTree
 
 from .audience import Audience
 from .direction import Direction
+from .ecumem import EcuMem
 from .element import NamedElement
 from .exceptions import odxraise, odxrequire
 from .flashclass import FlashClass
 from .nameditemlist import NamedItemList
 from .odxdoccontext import OdxDocContext
-from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef
+from .odxlink import OdxLinkDatabase, OdxLinkId, OdxLinkRef, resolve_snref
 from .ownident import OwnIdent
+from .session import Session
 from .snrefcontext import SnRefContext
 from .specialdatagroup import SpecialDataGroup
 from .utils import dataclass_fields_asdict
@@ -29,6 +31,10 @@ class SessionDesc(NamedElement):
     own_ident: OwnIdent | None = None
     oid: str | None = None
     direction: Direction
+
+    @property
+    def session(self) -> Session:
+        return self._session
 
     @property
     def flash_classes(self) -> NamedItemList[FlashClass]:
@@ -97,5 +103,10 @@ class SessionDesc(NamedElement):
             [odxlinks.resolve(ref, FlashClass) for ref in self.flash_class_refs])
 
     def _resolve_snrefs(self, context: SnRefContext) -> None:
-        # TODO: resolve session_snref and diag_comm_snref
-        pass
+        # in non-strict mode, the ECU-MEM may be missing or of incorrect type
+        sessions = context.ecu_mem.mem.sessions if isinstance(context.ecu_mem, EcuMem) else []
+        self._session = resolve_snref(
+            self.session_snref, sessions, Session, use_weakrefs=context.use_weakrefs)
+
+        # diag_comm_snref cannot be uniquely resolved ahead of time as
+        # it depends on the diag layer which is used

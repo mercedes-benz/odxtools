@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from .database import Database
     from .diaglayers.diaglayer import DiagLayer
     from .diagservice import DiagService
+    from .ecumem import EcuMem
     from .multipleecujob import MultipleEcuJob
     from .parameters.parameter import Parameter
     from .request import Request
@@ -30,3 +31,4 @@ class SnRefContext:
     response: Optional["Response"] = None
     parameters: list["Parameter"] | None = None
     state_chart: Optional["StateChart"] = None
+    ecu_mem: Optional["EcuMem"] = None

@@ -126,6 +126,8 @@ class EcuMemConnector(IdentifiableElement):
             sdg._resolve_odxlinks(odxlinks)
 
     def _resolve_snrefs(self, context: SnRefContext) -> None:
+        context.ecu_mem = self.ecu_mem
+
         if self.admin_data is not None:
             self.admin_data._resolve_snrefs(context)
         for flash_class in self.flash_classes:
@@ -136,3 +138,5 @@ class EcuMemConnector(IdentifiableElement):
             ident_desc._resolve_snrefs(context)
         for sdg in self.sdgs:
             sdg._resolve_snrefs(context)
+
+        context.ecu_mem = None
