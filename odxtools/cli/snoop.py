@@ -148,10 +148,11 @@ async def passive_main(args: argparse.Namespace) -> None:
     global ecu_rx_id, ecu_tx_id
 
     ecu_rx_id = int(args.rx, 0)
-    ecu_tx_id = int(args.tx, 0)
+    ecu_tx_id = None if args.tx is None else int(args.tx, 0)
 
+    can_rx_ids = [ecu_rx_id] if ecu_tx_id is None else [ecu_rx_id, ecu_tx_id]
     isotp_decoder = init_verbose_state_machine(
-        BaseClass=ism.IsoTpStateMachine, can_rx_ids=[ecu_rx_id, ecu_tx_id])
+        BaseClass=ism.IsoTpStateMachine, can_rx_ids=can_rx_ids)
 
     if args.channel:
         # decode a "real" bus
@@ -273,7 +274,8 @@ def run(args: argparse.Namespace) -> None:
                   f"provide any communication parameters")
             sys.exit(1)
 
-        args.rx = str(get_can_rx_id(protocol=protocol_name))
+        rx = get_can_rx_id(protocol=protocol_name)
+        args.rx = None if rx is None else str(rx)
 
     if args.tx is None and odx_diag_layer:
         get_can_tx_id = getattr(odx_diag_layer, "get_can_send_id", None)
@@ -283,10 +285,15 @@ def run(args: argparse.Namespace) -> None:
                   f"provide any communication parameters")
             sys.exit(1)
 
-        args.tx = str(get_can_tx_id(protocol=protocol_name))
+        tx = get_can_tx_id(protocol=protocol_name)
+        args.tx = None if tx is None else str(tx)
 
     if args.rx is None:
         print(f"Could not determine a CAN receive ID.")
+        sys.exit(1)
+
+    if args.active and args.tx is None:
+        print("Could not determine a CAN send ID.")
         sys.exit(1)
 
     if args.active:
