@@ -515,6 +515,32 @@ class TestParamLengthInfoType(unittest.TestCase):
         self.assertEqual(internal_value, 0x1234)
         self.assertEqual(state.cursor_byte_position, 3)
 
+    def test_decode_param_info_length_type_without_length_key(self) -> None:
+        length_key_id = OdxLinkId("param.length_key", doc_frags)
+        length_key = LengthKeyParameter(
+            odx_id=length_key_id,
+            short_name="length_key",
+            dop_ref=OdxLinkRef("DOP.uint8", doc_frags),
+            byte_position=1,
+        )
+        dct = ParamLengthInfoType(
+            base_data_type=DataType.A_UINT32,
+            length_key_ref=OdxLinkRef.from_id(length_key_id),
+        )
+        odxlinks = OdxLinkDatabase()
+        odxlinks.update({length_key_id: length_key})
+        dct._resolve_odxlinks(odxlinks)
+
+        # the length key has not been decoded
+        self.assertRaises(OdxError, dct.decode_from_pdu,
+                          DecodeState(coded_message=bytes([0x10, 0x12, 0x34, 0x56])))
+
+        # in non-strict mode, nothing is decoded
+        with patch("odxtools.exceptions.strict_mode", False):
+            internal_value = dct.decode_from_pdu(
+                DecodeState(coded_message=bytes([0x10, 0x12, 0x34, 0x56])))
+        self.assertIsNone(internal_value)
+
     def test_encode_param_info_length_type_uint(self) -> None:
         length_key_id = OdxLinkId("param.length_key", doc_frags)
         length_key = LengthKeyParameter(

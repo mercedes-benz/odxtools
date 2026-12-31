@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 from dataclasses import dataclass
-from typing import cast
 from xml.etree import ElementTree
 
 from ..exceptions import DecodeError, EncodeError, odxassert, odxraise
@@ -65,7 +64,7 @@ class LinearCompuMethod(CompuMethod):
         if len(compu_scales) == 0:
             odxraise("LINEAR compu methods expect at least one compu scale within "
                      "COMPU-INTERNAL-TO-PHYS")
-            return cast(None, LinearCompuMethod)
+            return
         elif len(compu_scales) > 1:
             odxraise("LINEAR compu methods expect at most one compu scale within "
                      "COMPU-INTERNAL-TO-PHYS")
