@@ -8,7 +8,7 @@ from typing_extensions import override
 from ..dataobjectproperty import DataObjectProperty
 from ..decodestate import DecodeState
 from ..encodestate import EncodeState
-from ..exceptions import DecodeError, EncodeError, odxraise, odxrequire
+from ..exceptions import DecodeError, EncodeError, OdxError, odxraise, odxrequire
 from ..odxdoccontext import OdxDocContext
 from ..odxlink import OdxLinkDatabase
 from ..odxtypes import ParameterValue
@@ -93,6 +93,12 @@ class PhysicalConstantParameter(ParameterWithDOP):
         # Decode value
         phys_val = super()._decode_positioned_from_pdu(decode_state)
 
+        if phys_val != self.physical_constant_value and \
+           self.__is_decoded_constant_value(phys_val):
+            # the coded value is the one of the constant, the
+            # physical values only differ due to rounding
+            phys_val = self.physical_constant_value
+
         # Check if decoded value matches expected value
         if phys_val != self.physical_constant_value:
             odxraise(
@@ -103,3 +109,24 @@ class PhysicalConstantParameter(ParameterWithDOP):
                 f"in coded message {decode_state.coded_message.hex()}.", DecodeError)
 
         return phys_val
+
+    def __is_decoded_constant_value(self, phys_val: ParameterValue) -> bool:
+        """Returns True iff a decoded float is what the encoded
+        constant decodes to
+
+        Physical values are computed from the internal ones using
+        floating point arithmetic, so they may differ from the
+        constant although the coded value is the one of the
+        constant: e.g., with a factor of 0.1, 0.3 is encoded as 3,
+        which is decoded as 0.1*3 = 0.30000000000000004.
+        """
+        if not isinstance(phys_val, float) or self.dop is None:
+            return False
+
+        try:
+            encode_state = EncodeState()
+            self.dop.encode_into_pdu(self.physical_constant_value, encode_state)
+            decode_state = DecodeState(coded_message=encode_state.coded_message)
+            return self.dop.decode_from_pdu(decode_state) == phys_val
+        except OdxError:
+            return False
