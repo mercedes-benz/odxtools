@@ -411,7 +411,7 @@ class TestStandardLengthType(unittest.TestCase):
                     self.assertRaises(EncodeError, dct.encode_into_pdu, value, EncodeState())
 
     def test_encode_standard_length_type_signed_bit_mask(self) -> None:
-        # negative values are masked before they are encoded
+        # the mask is applied to the encoded bits of negative values
         for bit_mask, is_condensed, value, expected in [
             (0xFF, False, -1, b"\xff"),
             (0xFF, True, -2, b"\xfe"),
@@ -428,6 +428,64 @@ class TestStandardLengthType(unittest.TestCase):
                 state = EncodeState()
                 dct.encode_into_pdu(value, state)
                 self.assertEqual(bytes(state.coded_message), expected)
+
+    def test_standard_length_type_signed_bit_mask_round_trip(self) -> None:
+        # masks which cover the whole object (0xFFFF) must not change
+        # anything. If the sign bit is not part of the mask, the decoded
+        # value is positive.
+        #
+        # (encoding, bit mask, condensed, highlow, value, PDU, decoded value)
+        for encoding, bit_mask, is_condensed, is_highlow, value, coded, decoded in [
+            (Encoding.TWOC, 0xFFFF, False, True, -2, "fffe", -2),
+            (Encoding.TWOC, 0xFFFF, True, True, -2, "fffe", -2),
+            (Encoding.TWOC, 0xFFFF, False, False, -2, "feff", -2),
+            (Encoding.ONEC, 0xFFFF, False, True, -2, "fffd", -2),
+            (Encoding.ONEC, 0xFFFF, True, True, -2, "fffd", -2),
+            (Encoding.SM, 0xFFFF, False, True, -2, "8002", -2),
+            (Encoding.SM, 0xFFFF, True, True, -2, "8002", -2),
+            (Encoding.SM, 0xFFFF, False, True, 2, "0002", 2),
+            (Encoding.TWOC, 0xFFF0, False, True, -32, "ffe0", -32),
+            (Encoding.TWOC, 0xF00F, True, True, -4081, "00ff", -4081),
+            (Encoding.SM, 0x800F, False, True, -2, "8002", -2),
+            (Encoding.TWOC, 0x00FF, False, True, -2, "00fe", 254),
+        ]:
+            with self.subTest(
+                    encoding=encoding,
+                    bit_mask=bit_mask,
+                    is_condensed=is_condensed,
+                    is_highlow=is_highlow,
+                    value=value):
+                dct = StandardLengthType(
+                    base_data_type=DataType.A_INT32,
+                    base_type_encoding=encoding,
+                    bit_length=16,
+                    bit_mask=bit_mask,
+                    is_condensed_raw=is_condensed,
+                    is_highlow_byte_order_raw=is_highlow,
+                )
+                state = EncodeState()
+                dct.encode_into_pdu(value, state)
+                self.assertEqual(state.coded_message.hex(), coded)
+                self.assertEqual(
+                    dct.decode_from_pdu(DecodeState(bytes(state.coded_message))), decoded)
+
+        # condensed mask which is wider than the coded object
+        dct = StandardLengthType(
+            base_data_type=DataType.A_INT32, bit_length=8, bit_mask=0xF00F, is_condensed_raw=True)
+        self.assertEqual(dct.decode_from_pdu(DecodeState(b"\xff")), -4081)
+
+        # uncondensed mask which is wider than the coded object
+        for encoding, coded in [(Encoding.TWOC, "fe"), (Encoding.ONEC, "fd"), (Encoding.SM, "82")]:
+            with self.subTest(encoding=encoding):
+                dct = StandardLengthType(
+                    base_data_type=DataType.A_INT32,
+                    base_type_encoding=encoding,
+                    bit_length=8,
+                    bit_mask=0xFFF)
+                state = EncodeState()
+                dct.encode_into_pdu(-2, state)
+                self.assertEqual(state.coded_message.hex(), coded)
+                self.assertEqual(dct.decode_from_pdu(DecodeState(bytes(state.coded_message))), -2)
 
 
 class TestParamLengthInfoType(unittest.TestCase):
