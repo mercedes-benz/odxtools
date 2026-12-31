@@ -101,3 +101,24 @@ def test_completed_or_interrupted_transfer_resets_active_flow_control_state() ->
             flow_control_at.append(index)
     assert flow_control_at == [255]
     assert result == [(0x123, payload)]
+
+
+@pytest.mark.parametrize("padding_size", [0, 8])
+def test_extended_addressing_flow_control(padding_size: int) -> None:
+    payload = bytes(i % 256 for i in range(5 + 6 * 256))
+    bus = Mock(spec=can.BusABC)
+    decoder = IsoTpActiveDecoder(
+        bus, [0x612], [0x6F1], padding_size=padding_size, rx_ext_addrs=[0xF1], tx_ext_addrs=[0x12])
+    first = b"\xf1" + (0x1000 | len(payload)).to_bytes(2, "big") + payload[:5]
+    result = list(decoder.decode_rx_frame(0x612, first))
+    for index, offset in enumerate(range(5, len(payload), 6), start=1):
+        frame = bytes([0xF1, 0x20 | (index % 16)]) + payload[offset:offset + 6]
+        result.extend(decoder.decode_rx_frame(0x612, frame))
+    assert result == [(0x612, payload)]
+
+    # one flow control frame after the first frame and one after 255 consecutive frames
+    assert bus.send.call_count == 2
+    for call in bus.send.call_args_list:
+        message = call.args[0]
+        assert message.arbitration_id == 0x6F1
+        assert message.data == bytearray(b"\x12\x30\xff\x00".ljust(padding_size, b"\xaa"))

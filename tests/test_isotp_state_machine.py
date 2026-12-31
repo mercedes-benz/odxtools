@@ -218,3 +218,63 @@ def test_read_telegrams_handles_empty_candump_frames(empty_line: str) -> None:
     with patch.object(decoder, "on_protocol_error") as error:
         assert asyncio.run(read()) == [(0x123, b"abc")]
         error.assert_called_once_with(0, "Empty CAN frame")
+
+
+@pytest.mark.parametrize("frame,payload", [
+    (b"\xf1\x06abcdef", b"abcdef"),
+    (b"\xf1\x00\x09abcdefghi", b"abcdefghi"),
+])
+def test_extended_addressing_single_frame(frame: bytes, payload: bytes) -> None:
+    decoder = IsoTpStateMachine(0x123, rx_ext_addrs=0xF1)
+    assert list(decoder.decode_rx_frame(0x123, frame)) == [(0x123, payload)]
+    # frames for other addresses are ignored
+    assert list(decoder.decode_rx_frame(0x123, b"\xf2" + frame[1:])) == []
+
+
+@pytest.mark.parametrize("frame_length", [8, 12, 64])
+@pytest.mark.parametrize("extra_length", [0, 1, 4096])
+def test_extended_addressing_segmented(frame_length: int, extra_length: int) -> None:
+    # the shortest payload which does not fit into a single frame
+    minimum_length = 7 if frame_length == 8 else frame_length - 2
+    payload = bytes(i % 256 for i in range(minimum_length + extra_length))
+    if len(payload) <= 4095:
+        header = b"\xf1" + (0x1000 | len(payload)).to_bytes(2, "big")
+    else:
+        header = b"\xf1\x10\x00" + len(payload).to_bytes(4, "big")
+    first_payload_length = frame_length - len(header)
+
+    decoder = IsoTpStateMachine(0x123, rx_ext_addrs=0xF1)
+    result = list(decoder.decode_rx_frame(0x123, header + payload[:first_payload_length]))
+    for index, offset in enumerate(
+            range(first_payload_length, len(payload), frame_length - 2), start=1):
+        frame = bytes([0xF1, 0x20 | (index % 16)]) + payload[offset:offset + frame_length - 2]
+        result.extend(decoder.decode_rx_frame(0x123, frame.ljust(frame_length, b"\xcc")))
+    assert result == [(0x123, payload)]
+
+
+@pytest.mark.parametrize("frame", [
+    b"\xf1",
+    b"\xf1\x07abcdef",
+    b"\xf1\x10\x08abcd",
+    b"\xf1\x10\x06abcde",
+    b"\xf1\x10\x09abcdefghi",
+])
+def test_extended_addressing_invalid_frame(frame: bytes) -> None:
+    decoder = IsoTpStateMachine(0x123, rx_ext_addrs=0xF1)
+    with patch.object(decoder, "on_protocol_error") as error:
+        assert list(decoder.decode_rx_frame(0x123, frame)) == []
+        error.assert_called_once()
+    assert decoder.telegram_data(0) is None
+
+
+def test_extended_addressing_interleaved_telegrams_on_same_can_id() -> None:
+    decoder = IsoTpStateMachine([0x6F1, 0x6F1, 0x123], rx_ext_addrs=[0x12, 0x40, None])
+    with patch.object(decoder, "on_telegram_complete") as complete:
+        assert list(decoder.decode_rx_frame(0x6F1, b"\x12\x10\x07abcde")) == []
+        assert list(decoder.decode_rx_frame(0x6F1, b"\x40\x10\x07ABCDE")) == []
+        assert list(decoder.decode_rx_frame(0x6F1, b"\x12\x21fg")) == [(0x6F1, b"abcdefg")]
+        complete.assert_called_once_with(0, b"abcdefg")
+        assert list(decoder.decode_rx_frame(0x6F1, b"\x40\x21FG")) == [(0x6F1, b"ABCDEFG")]
+        complete.assert_called_with(1, b"ABCDEFG")
+        assert list(decoder.decode_rx_frame(0x123, b"\x02ok")) == [(0x123, b"ok")]
+        complete.assert_called_with(2, b"ok")
