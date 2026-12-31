@@ -6,14 +6,16 @@ from typing import Any
 from xml.etree import ElementTree
 
 import jinja2
+import pytest
 
 import odxtools
 from examples.somersaultecu import database as somersault_db
 from odxtools.addrdeffilter import AddrdefFilter
 from odxtools.addrdefphyssegment import AddrdefPhysSegment
-from odxtools.exceptions import odxrequire
+from odxtools.exceptions import OdxError, odxrequire
 from odxtools.externflashdata import ExternFlashdata
 from odxtools.internflashdata import InternFlashdata
+from odxtools.loadfile import load_pdx_file
 from odxtools.nameditemlist import NamedItemList
 from odxtools.negoffset import NegOffset
 from odxtools.odxlink import DocType, OdxDocFragment
@@ -161,7 +163,7 @@ flash_xml_str = """<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
                 <SHORT-NAME>my_session_desc</SHORT-NAME>
                 <PARTNUMBER>ABC123</PARTNUMBER>
                 <PRIORITY> 5 </PRIORITY>
-                <SESSION-SNREF SHORT-NAME="session_NA" />
+                <SESSION-SNREF SHORT-NAME="my_session" />
                 <DIAG-COMM-SNREF SHORT-NAME="diag_comm_NA" />
                 <FLASH-CLASS-REFS>
                   <FLASH-CLASS-REF ID-REF="flash_classes.my_flash_class" />
@@ -313,6 +315,47 @@ def test_create_flash_from_et() -> None:
 
     phys_segment = phys_mem.phys_segments.my_addrdef_phys_segment
     assert isinstance(phys_segment, AddrdefPhysSegment)
+
+
+def test_resolve_session_snref() -> None:
+    # add another ECU-MEM which features a session of the same name
+    other_ecu_mem = """
+          <ECU-MEM ID="ecu_mems.other_ecu_mem">
+            <SHORT-NAME>other_ecu_mem</SHORT-NAME>
+            <MEM>
+              <SESSIONS>
+                <SESSION ID="sessions.other_session">
+                  <SHORT-NAME>my_session</SHORT-NAME>
+                </SESSION>
+              </SESSIONS>
+            </MEM>
+          </ECU-MEM>
+        </ECU-MEMS>"""
+    db = load_pdx_file("./examples/somersault.pdx", use_weakrefs=False)
+    db.add_odx_xml_tree(ElementTree.fromstring(flash_xml_str.replace("</ECU-MEMS>", other_ecu_mem)))
+    db.refresh()
+
+    flash = db.flashs.flashtest
+    session_desc = flash.ecu_mem_connectors.my_ecu_mem_connector.session_descs.my_session_desc
+    assert session_desc.session is flash.ecu_mems.my_ecu_mem.mem.sessions.my_session
+
+
+@pytest.mark.parametrize("old, new", [
+    ('SESSION-SNREF SHORT-NAME="my_session"', 'SESSION-SNREF SHORT-NAME="unknown"'),
+    ('ECU-MEM-REF ID-REF="ecu_mems.my_ecu_mem"', 'ECU-MEM-REF ID-REF="unknown"'),
+    ('ECU-MEM-REF ID-REF="ecu_mems.my_ecu_mem"',
+     'ECU-MEM-REF ID-REF="flash_classes.my_flash_class"'),
+])
+def test_unresolvable_session(old: str, new: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = load_pdx_file("./examples/somersault.pdx")
+    db.add_odx_xml_tree(ElementTree.fromstring(flash_xml_str.replace(old, new)))
+    with pytest.raises((OdxError, KeyError)):
+        db.refresh()
+
+    monkeypatch.setattr(odxtools.exceptions, "strict_mode", False)
+    db.refresh()
+    connector = db.flashs.flashtest.ecu_mem_connectors.my_ecu_mem_connector
+    assert connector.session_descs.my_session_desc.session is None
 
 
 def test_write_flash() -> None:
