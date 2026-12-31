@@ -50,6 +50,7 @@ from odxtools.request import Request
 from odxtools.response import Response, ResponseType
 from odxtools.snrefcontext import SnRefContext
 from odxtools.standardlengthtype import StandardLengthType
+from odxtools.staticfield import StaticField
 from odxtools.structure import Structure
 from odxtools.table import Table
 from odxtools.tablerow import TableRow
@@ -1470,6 +1471,71 @@ class TestEncodeRequest(unittest.TestCase):
                 },
                 "param3": 0x33
             })
+
+    def test_encode_padded_unordered_structures(self) -> None:
+        """Padding must not depend on the order in which the parameters are listed"""
+        uint8 = DataObjectProperty(
+            odx_id=OdxLinkId("dop.uint8", doc_frags),
+            short_name="uint8",
+            diag_coded_type=StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+            physical_type=PhysicalType(base_data_type=DataType.A_UINT32),
+            compu_method=IdenticalCompuMethod(
+                category=CompuCategory.IDENTICAL,
+                internal_type=DataType.A_UINT32,
+                physical_type=DataType.A_UINT32))
+        uint8_ref = OdxLinkRef.from_id(uint8.odx_id)
+        parameters: NamedItemList[Parameter] = NamedItemList([
+            ValueParameter(short_name="last", byte_position=2, dop_ref=uint8_ref),
+            ValueParameter(short_name="first", byte_position=0, dop_ref=uint8_ref),
+        ])
+        padded_struct = Structure(
+            odx_id=OdxLinkId("struct.padded", doc_frags),
+            short_name="padded_struct",
+            byte_size=4,
+            parameters=parameters)
+        item_struct = Structure(
+            odx_id=OdxLinkId("struct.item", doc_frags),
+            short_name="item_struct",
+            parameters=parameters)
+        static_field = StaticField(
+            odx_id=OdxLinkId("static_field", doc_frags),
+            short_name="static_field",
+            structure_ref=OdxLinkRef.from_id(item_struct.odx_id),
+            fixed_number_of_items=2,
+            item_byte_size=4)
+        req = self._create_request([
+            ValueParameter(short_name="struct", dop_ref=OdxLinkRef.from_id(padded_struct.odx_id)),
+            ValueParameter(short_name="field", dop_ref=OdxLinkRef.from_id(static_field.odx_id)),
+            ValueParameter(short_name="end", dop_ref=uint8_ref),
+        ])
+
+        odxlinks = OdxLinkDatabase()
+        for obj in (uint8, padded_struct, item_struct, static_field, req):
+            odxlinks.update(obj._build_odxlinks())
+        for obj in (uint8, padded_struct, item_struct, static_field, req):
+            obj._resolve_odxlinks(odxlinks)
+
+        values: ParameterValueDict = {
+            "struct": {
+                "last": 0x22,
+                "first": 0x11
+            },
+            "field": [{
+                "last": 0x44,
+                "first": 0x33
+            }, {
+                "last": 0x66,
+                "first": 0x55
+            }],
+            "end": 0x77
+        }
+        with warnings.catch_warnings():
+            # there must not be any overlapping objects
+            warnings.simplefilter("error", OdxWarning)
+            raw_data = req.encode(**values)
+
+        self.assertEqual(raw_data.hex(), "11002200330044005500660077")
+        self.assertEqual(req.decode(raw_data), values)
 
     def _create_request(self, parameters: list[Parameter]) -> Request:
         return Request(

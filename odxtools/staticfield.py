@@ -79,8 +79,7 @@ class StaticField(Field):
                 encode_state.cursor_byte_position = pos_before + self.item_byte_size
             elif pos_after - pos_before < self.item_byte_size:
                 # add some padding bytes
-                encode_state.emplace_bytes(b'\x00' * (self.item_byte_size -
-                                                      (pos_after - pos_before)))
+                encode_state.pad_to(pos_before + self.item_byte_size)
 
         encode_state.is_end_of_pdu = orig_is_end_of_pdu
 
