@@ -113,6 +113,35 @@ class TestWriteDiagCodedTypes(unittest.TestCase):
         self.assertIsInstance(params2.length_key, LengthKeyParameter)
 
 
+class TestWriteComparams(unittest.TestCase):
+
+    def test_display_level_round_trip(self) -> None:
+        db = odxtools.load_pdx_file("./examples/somersault.pdx")
+        subset = db.comparam_subsets.ISO_15765_2
+        subset.comparams.CP_Ar.display_level = 3
+        subset.complex_comparams.CP_UniqueRespIdTable.display_level = 2
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pdx_name = os.path.join(tmp_dir, "out.pdx")
+            odxtools.write_pdx_file(pdx_name, db)
+
+            with zipfile.ZipFile(pdx_name) as zf:
+                root = ElementTree.fromstring(zf.read("ISO_15765_2.odx-cs"))
+            display_levels = {
+                elem.findtext("SHORT-NAME"): elem.get("DISPLAY-LEVEL")
+                for elem in root.iter()
+                if "DISPLAY-LEVEL" in elem.attrib
+            }
+            self.assertEqual(display_levels, {"CP_Ar": "3", "CP_UniqueRespIdTable": "2"})
+
+            db2 = odxtools.load_pdx_file(pdx_name)
+
+        subset2 = db2.comparam_subsets.ISO_15765_2
+        self.assertEqual(subset2.comparams.CP_Ar.display_level, 3)
+        self.assertEqual(subset2.complex_comparams.CP_UniqueRespIdTable.display_level, 2)
+        self.assertIsNone(subset2.comparams.CP_As.display_level)
+
+
 class TestWritePdxAuxiliaryFiles(unittest.TestCase):
 
     def test_write_pdx_auxiliary_strips_cross_platform_separators(self) -> None:
