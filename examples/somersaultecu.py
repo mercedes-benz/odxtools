@@ -40,8 +40,12 @@ from odxtools.diaglayers.ecuvariant import EcuVariant
 from odxtools.diaglayers.ecuvariantraw import EcuVariantRaw
 from odxtools.diaglayers.protocol import Protocol
 from odxtools.diaglayers.protocolraw import ProtocolRaw
+from odxtools.diagnostictroublecode import DiagnosticTroubleCode
 from odxtools.diagservice import DiagService
 from odxtools.docrevision import DocRevision
+from odxtools.dtcdop import DtcDop
+from odxtools.environmentdata import EnvironmentData
+from odxtools.environmentdatadescription import EnvironmentDataDescription
 from odxtools.exceptions import odxrequire
 from odxtools.functionalclass import FunctionalClass
 from odxtools.modification import Modification
@@ -73,6 +77,7 @@ from odxtools.structure import Structure
 from odxtools.table import Table
 from odxtools.tablerow import TableRow
 from odxtools.teammember import TeamMember
+from odxtools.text import Text
 from odxtools.unit import Unit
 from odxtools.unitgroup import UnitGroup
 from odxtools.unitgroupcategory import UnitGroupCategory
@@ -514,6 +519,74 @@ somersault_dops = {
         ),
 }
 
+# diagnostic trouble codes
+somersault_dtc_dops = {
+    "mishap":
+        DtcDop(
+            odx_id=OdxLinkId("somersault.DOP.mishap", doc_frags),
+            short_name="mishap",
+            diag_coded_type=somersault_diagcodedtypes["uint16"],
+            physical_type=PhysicalType(base_data_type=DataType.A_UINT32),
+            compu_method=somersault_compumethods["uint_passthrough"],
+            dtcs_raw=[
+                DiagnosticTroubleCode(
+                    odx_id=OdxLinkId("somersault.DTC.too_dizzy", doc_frags),
+                    short_name="too_dizzy",
+                    trouble_code=0x1001,
+                    display_trouble_code="B1001",
+                    text=Text.from_string("Too dizzy to do any more flips"),
+                ),
+                DiagnosticTroubleCode(
+                    odx_id=OdxLinkId("somersault.DTC.stumbled", doc_frags),
+                    short_name="stumbled",
+                    trouble_code=0x1002,
+                    display_trouble_code="B1002",
+                    text=Text.from_string("Stumbled when landing"),
+                ),
+            ],
+        ),
+}
+
+# environment data: the circumstances under which a mishap happened
+somersault_env_datas = {
+    "circumstances":
+        EnvironmentData(
+            odx_id=OdxLinkId("somersault.ED.circumstances", doc_frags),
+            short_name="circumstances",
+            all_value=True,
+            parameters=NamedItemList([
+                ValueParameter(
+                    short_name="temperature",
+                    byte_position=0,
+                    dop_ref=OdxLinkRef.from_id(somersault_dops["temperature"].odx_id),
+                ),
+            ]),
+        ),
+    "dizziness":
+        EnvironmentData(
+            odx_id=OdxLinkId("somersault.ED.dizziness", doc_frags),
+            short_name="dizziness",
+            dtc_values=[0x1001],
+            parameters=NamedItemList([
+                ValueParameter(
+                    short_name="dizzyness_level",
+                    byte_position=0,
+                    dop_ref=OdxLinkRef.from_id(somersault_dops["dizzyness_level"].odx_id),
+                ),
+            ]),
+        ),
+}
+
+somersault_env_data_descs = {
+    "mishap_details":
+        EnvironmentDataDescription(
+            odx_id=OdxLinkId("somersault.EDD.mishap_details", doc_frags),
+            short_name="mishap_details",
+            param_snref="mishap",
+            env_data_refs=[OdxLinkRef.from_id(x.odx_id) for x in somersault_env_datas.values()],
+        ),
+}
+
 last_flip_details_table_id = OdxLinkId("somersault.table.last_flip_details", doc_frags)
 last_flip_details_table_ref = OdxLinkRef.from_id(last_flip_details_table_id)
 
@@ -689,6 +762,31 @@ somersault_positive_responses = {
                     byte_position=0,
                     coded_value_raw=str(uds.positive_response_id(
                         SID.ForwardFlipCondition.value)),  # type: ignore[attr-defined]
+                ),
+            ]),
+        ),
+    "mishap_report":
+        Response(
+            odx_id=OdxLinkId("somersault.PR.mishap_report", doc_frags),
+            short_name="mishap_report",
+            response_type=ResponseType.POSITIVE,
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="sid",
+                    diag_coded_type=somersault_diagcodedtypes["uint8"],
+                    byte_position=0,
+                    coded_value_raw=str(uds.positive_response_id(
+                        SID.ReadDtcInformation.value)),  # type: ignore[attr-defined]
+                ),
+                ValueParameter(
+                    short_name="mishap",
+                    byte_position=1,
+                    dop_ref=OdxLinkRef.from_id(somersault_dtc_dops["mishap"].odx_id),
+                ),
+                ValueParameter(
+                    short_name="mishap_details",
+                    byte_position=3,
+                    dop_ref=OdxLinkRef.from_id(somersault_env_data_descs["mishap_details"].odx_id),
                 ),
             ]),
         ),
@@ -1093,6 +1191,20 @@ somersault_requests = {
                 ),
             ]),
         ),
+    "report_mishap":
+        Request(
+            odx_id=OdxLinkId("somersault.RQ.report_mishap", doc_frags),
+            short_name="report_mishap",
+            long_name="Report what went wrong during the last flip",
+            parameters=NamedItemList([
+                CodedConstParameter(
+                    short_name="sid",
+                    diag_coded_type=somersault_diagcodedtypes["uint8"],
+                    byte_position=0,
+                    coded_value_raw=str(SID.ReadDtcInformation.value),  # type: ignore[attr-defined]
+                ),
+            ]),
+        ),
 }
 
 # services
@@ -1285,6 +1397,19 @@ somersault_services = {
             request_ref=OdxLinkRef.from_id(somersault_requests["schroedinger"].odx_id),
             semantic="ROUTINE",
         ),
+    "report_mishap":
+        DiagService(
+            odx_id=OdxLinkId("somersault.service.report_mishap", doc_frags),
+            short_name="report_mishap",
+            semantic="FAULTREAD",
+            request_ref=OdxLinkRef.from_id(somersault_requests["report_mishap"].odx_id),
+            pos_response_refs=[
+                OdxLinkRef.from_id(somersault_positive_responses["mishap_report"].odx_id),
+            ],
+            neg_response_refs=[
+                OdxLinkRef.from_id(somersault_negative_responses["general"].odx_id),
+            ],
+        ),
 }
 
 somersault_single_ecu_jobs = {
@@ -1410,6 +1535,8 @@ somersault_comparam_refs = [
 ]
 
 somersault_base_diag_data_dictionary_spec = DiagDataDictionarySpec(
+    dtc_dops=NamedItemList(somersault_dtc_dops.values()),
+    env_data_descs=NamedItemList(somersault_env_data_descs.values()),
     data_object_props=NamedItemList(
         [x for x in somersault_dops.values() if x.short_name != "schroedinger_dop"] +
         [somersault_dops["schroedinger_base"]]),
@@ -1420,6 +1547,7 @@ somersault_base_diag_data_dictionary_spec = DiagDataDictionarySpec(
     ),
     tables=NamedItemList(somersault_tables.values()),
     structures=NamedItemList(somersault_structures.values()),
+    env_datas=NamedItemList(somersault_env_datas.values()),
 )
 
 somersault_lazy_diag_data_dictionary_spec = DiagDataDictionarySpec(

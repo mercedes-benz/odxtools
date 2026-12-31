@@ -155,6 +155,7 @@ class TestDatabase(unittest.TestCase):
             {
                 "compulsory_program",
                 "do_forward_flips",
+                "report_mishap",
                 "report_status",
                 "session_start",
                 "session_stop",

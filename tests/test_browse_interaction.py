@@ -28,9 +28,9 @@ _ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
         # Reject invalid numeric input, then accept a hexadecimal integer.
         (0, 0, "\rbad\r\x150x12\r3\r", "ba1203"),
         # Leave the optional bribe blank and select its default value.
-        (3, 0, "\r\r\r", "100000"),
+        (4, 0, "\r\r\r", "100000"),
         # Select the 'true' texttable value for a positive response.
-        (3, 1, "\r" + DOWN + "\r", "5001"),
+        (4, 1, "\r" + DOWN + "\r", "5001"),
         # Declining the encoding question returns directly to the services.
         (0, 0, DOWN + "\r", None),
     ])
