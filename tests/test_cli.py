@@ -12,6 +12,7 @@ import odxtools.cli.decode as decode
 import odxtools.cli.find as find
 import odxtools.cli.list as list_tool
 import odxtools.cli.snoop as snoop
+from odxtools.diaglayers.hierarchyelement import HierarchyElement
 
 browse: ModuleType | None
 try:
@@ -192,6 +193,39 @@ class TestCommandLineTools(unittest.TestCase):
         output = buf.getvalue()
         self.assertIn("positive response tester_present", output)
         self.assertNotIn("unrecognized response", output)
+
+    def test_snoop_without_can_ids(self) -> None:
+        # e.g., an ECU which is only reachable via DoIP does not
+        # specify any CAN IDs
+        snoop_args = Namespace(
+            pdx_file="./examples/somersault.pdx",
+            variant="somersault_lazy",
+            protocol=None,
+            rx=None,
+            tx=None,
+            active=False,
+            channel=None)
+        candump = io.StringIO("  vcan0  07B   [8]  02 3E 00 AA AA AA AA AA\n")
+        buf = io.StringIO()
+        with (patch("sys.stdin", candump), contextlib.redirect_stdout(buf),
+              patch.object(HierarchyElement, "get_can_receive_id", return_value=None),
+              patch.object(HierarchyElement, "get_can_send_id", return_value=None),
+              patch.multiple(
+                  snoop, odx_diag_layer=None, last_request=None, ecu_rx_id=None, ecu_tx_id=None)):
+            with self.assertRaises(SystemExit):
+                snoop.run(snoop_args)
+            self.assertIn("Could not determine a CAN receive ID.", buf.getvalue())
+
+            # the active mode needs a send ID, the passive one does not
+            snoop_args.rx = "0x7b"
+            snoop_args.active = True
+            with self.assertRaises(SystemExit):
+                snoop.run(snoop_args)
+            self.assertIn("Could not determine a CAN send ID.", buf.getvalue())
+
+            snoop_args.active = False
+            snoop.run(snoop_args)
+            self.assertIn("request tester_present", buf.getvalue())
 
 
 if __name__ == "__main__":
