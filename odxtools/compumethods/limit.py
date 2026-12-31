@@ -108,3 +108,27 @@ class Limit:
             odxraise(f"Unhandled interval type {self.interval_type}")
 
         return True
+
+
+def get_interval_candidates(lower_limit: Limit | None,
+                            upper_limit: Limit | None) -> list[AtomicOdxType]:
+    """Return the values which are tried to find a value within an interval
+
+    These are the values of the limits and, for integers, the values
+    next to them inside the interval. Which of them lie within the
+    interval depends on the interval types of the limits, so callers
+    need to check this themselves.
+    """
+    candidates: list[AtomicOdxType] = []
+    lower_value = None if lower_limit is None else lower_limit.value
+    upper_value = None if upper_limit is None else upper_limit.value
+    if lower_value is not None:
+        candidates.append(lower_value)
+        if isinstance(lower_value, int):
+            candidates.append(lower_value + 1)
+    if upper_value is not None:
+        candidates.append(upper_value)
+        if isinstance(upper_value, int):
+            candidates.append(upper_value - 1)
+
+    return candidates

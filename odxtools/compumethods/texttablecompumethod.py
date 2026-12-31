@@ -10,6 +10,7 @@ from ..utils import dataclass_fields_asdict
 from .compucategory import CompuCategory
 from .compumethod import CompuMethod
 from .compuscale import CompuScale
+from .limit import get_interval_candidates
 
 
 @dataclass(kw_only=True)
@@ -89,18 +90,7 @@ class TexttableCompuMethod(CompuMethod):
         # applies to. This takes the interval types of the scale's
         # limits into account, i.e., for an open lower limit, the
         # value of the limit itself is not part of the scale.
-        candidates: list[AtomicOdxType] = []
-        lower_value = None if scale.lower_limit is None else scale.lower_limit.value
-        upper_value = None if scale.upper_limit is None else scale.upper_limit.value
-        if lower_value is not None:
-            candidates.append(lower_value)
-            if isinstance(lower_value, int):
-                candidates.append(lower_value + 1)
-        if upper_value is not None:
-            candidates.append(upper_value)
-            if isinstance(upper_value, int):
-                candidates.append(upper_value - 1)
-
+        candidates = get_interval_candidates(scale.lower_limit, scale.upper_limit)
         for candidate in candidates:
             if scale.applies(candidate):
                 return candidate
