@@ -28,6 +28,18 @@ class IsoTp(IntEnum):
     FLOW_CONTROL_ABORT = 2
 
 
+def _get_address_prefixes(ext_addrs: int | list[int | None] | None,
+                          num_telegrams: int) -> list[bytes]:
+    """Return the bytes which precede the ISO-TP data in the CAN frames of each telegram index"""
+    if ext_addrs is None:
+        return [b""] * num_telegrams
+    if isinstance(ext_addrs, int):
+        ext_addrs = [ext_addrs]
+
+    assert len(ext_addrs) == num_telegrams
+    return [b"" if x is None else bytes([x]) for x in ext_addrs]
+
+
 class IsoTpStateMachine:
     can_normal_frame_re = re.compile(
         "([a-zA-Z0-9_-]*) *([0-9A-Fa-f ]*) *\\[[0-9]+\\] *([ 0-9A-Fa-f]*)")
@@ -35,12 +47,26 @@ class IsoTpStateMachine:
     can_fd_log_frame_re = re.compile(
         "\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)##[0-9A-Fa-f]([0-9A-Fa-f]*)$")
 
-    def __init__(self, can_rx_ids: int | list[int]):
+    def __init__(self,
+                 can_rx_ids: int | list[int],
+                 rx_ext_addrs: int | list[int | None] | None = None):
+        """
+        :param can_rx_ids: The CAN IDs to be received
+        :param rx_ext_addrs: The address byte of each CAN ID if extended
+                             (or mixed) addressing is used, `None` for
+                             normal addressing. Frames with a different
+                             address byte are ignored. The same CAN ID can
+                             be specified multiple times with different
+                             address bytes, the first matching entry is
+                             used. The address byte is not part of the data
+                             passed to the callback methods.
+        """
         if isinstance(can_rx_ids, int):
             can_rx_ids = [can_rx_ids]
 
         self._can_rx_ids = can_rx_ids
         assert isinstance(self._can_rx_ids, list)
+        self._rx_address_prefixes = _get_address_prefixes(rx_ext_addrs, len(can_rx_ids))
 
         self._telegram_specified_len = [0] * len(can_rx_ids)
         self._telegram_data: list[bytearray | None] = [None] * len(can_rx_ids)
@@ -60,10 +86,14 @@ class IsoTpStateMachine:
         Supports CAN FD single frame escape lengths and the 32-bit first
         frame length encoding, in addition to the classical CAN encodings.
         """
-        try:
-            telegram_idx = self._can_rx_ids.index(rx_id)
-        except ValueError:
-            return  # unknown CAN ID
+        for telegram_idx, prefix in enumerate(self._rx_address_prefixes):
+            if rx_id == self._can_rx_ids[telegram_idx] and bytes(data[:len(prefix)]) == prefix:
+                break
+        else:
+            return  # unknown CAN ID or address
+
+        frame_len = len(data)
+        data = data[len(prefix):]
 
         if len(data) == 0:
             self.on_protocol_error(telegram_idx, "Empty CAN frame")
@@ -77,7 +107,7 @@ class IsoTpStateMachine:
         if frame_type == IsoTp.FRAME_TYPE_SINGLE:
             telegram_len = data[0] & 0x0F
             payload_offset = 1
-            if telegram_len == 0 and len(data) > 8:
+            if telegram_len == 0 and frame_len > 8:
                 # Single frames with more than eight data bytes use a second length byte.
                 telegram_len = data[1]
                 payload_offset = 2
@@ -100,7 +130,7 @@ class IsoTpStateMachine:
             yield (rx_id, bytes(payload))
 
         elif frame_type == IsoTp.FRAME_TYPE_FIRST:
-            if len(data) < 8:
+            if frame_len < 8:
                 self.on_protocol_error(telegram_idx,
                                        "ISO-TP first frame has fewer than eight bytes")
                 return
@@ -114,8 +144,9 @@ class IsoTpStateMachine:
                     return
                 payload_offset = 6
 
-            # ISO 15765-2:2016 Table 14, normal addressing.
-            minimum_length = 8 if len(data) == 8 else len(data) - 1
+            # ISO 15765-2:2016 Table 14. The address byte of extended
+            # addressing reduces the minimum by one.
+            minimum_length = len(data) if frame_len == 8 else len(data) - 1
             if telegram_len < minimum_length:
                 self.on_protocol_error(telegram_idx, "ISO-TP first frame length below minimum")
                 return
@@ -304,7 +335,17 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
                  can_tx_ids: list[int],
                  padding_size: int = 0,
                  padding_value: int = 0xAA,
-                 is_extended_id: bool = False):
+                 is_extended_id: bool = False,
+                 rx_ext_addrs: int | list[int | None] | None = None,
+                 tx_ext_addrs: int | list[int | None] | None = None):
+        """
+        :param rx_ext_addrs: The address bytes of the received frames, see
+                             :py:class:`IsoTpStateMachine`
+        :param tx_ext_addrs: The address bytes of the flow control frames
+                             sent to each CAN ID, `None` for normal
+                             addressing. With extended or mixed addressing,
+                             both arguments are usually required.
+        """
         self._can_bus = can_bus
         self._is_extended_id = is_extended_id
 
@@ -315,10 +356,11 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
         self._padding_size = padding_size
         self._padding_value = padding_value
 
-        super().__init__(can_rx_ids)
+        super().__init__(can_rx_ids, rx_ext_addrs)
 
         assert len(self._can_rx_ids) == len(self._can_tx_ids)
         assert set(self._can_rx_ids).isdisjoint(set(self._can_tx_ids))  # correct?
+        self._tx_address_prefixes = _get_address_prefixes(tx_ext_addrs, len(self._can_tx_ids))
 
         self._block_size: list[int | None] = [None] * len(self._can_rx_ids)
         self._frames_received: list[int | None] = [None] * len(self._can_rx_ids)
@@ -354,7 +396,7 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
         fc_payload = bytes([(IsoTp.FRAME_TYPE_FLOW_CONTROL << 4) | IsoTp.FLOW_CONTROL_CONTINUE,
                             block_size, min_separation_time])
 
-        self._send_can_message(tx_id, fc_payload)
+        self._send_can_message(tx_id, self._tx_address_prefixes[telegram_idx] + fc_payload)
 
         self._block_size[telegram_idx] = block_size
         # Only consecutive frames count towards the advertised block size.
@@ -385,7 +427,7 @@ class IsoTpActiveDecoder(IsoTpStateMachine):
             min_separation_time = 0  # ms
             fc_payload = bytes([(IsoTp.FRAME_TYPE_FLOW_CONTROL << 4) | IsoTp.FLOW_CONTROL_CONTINUE,
                                 block_size, min_separation_time])
-            self._send_can_message(tx_id, fc_payload)
+            self._send_can_message(tx_id, self._tx_address_prefixes[telegram_idx] + fc_payload)
 
             self._frames_received[telegram_idx] = 0
 
