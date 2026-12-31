@@ -42,12 +42,14 @@
     {%- if doc.env_data_connectors %}
     <ENV-DATA-CONNECTORS>
       {%- for ed_conn in doc.env_data_connectors %}
+      {{ psc.printEnvDataConnector(ed_conn)|indent(4) }}
       {%- endfor %}
     </ENV-DATA-CONNECTORS>
     {%- endif %}
     {%- if doc.dtc_connectors %}
     <DTC-CONNECTORS>
-      {%- for ed_conn in cc.dtc_connectors %}
+      {%- for dtc_conn in doc.dtc_connectors %}
+      {{ psc.printDtcConnector(dtc_conn)|indent(4) }}
       {%- endfor %}
     </DTC-CONNECTORS>
     {%- endif %}
