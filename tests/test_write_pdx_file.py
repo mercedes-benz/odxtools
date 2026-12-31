@@ -8,7 +8,9 @@ import zipfile
 from xml.etree import ElementTree
 
 import odxtools
+from odxtools.compumethods.compuconst import CompuConst
 from odxtools.database import Database
+from odxtools.diagservice import DiagService
 from odxtools.exceptions import OdxError
 from odxtools.odxlink import OdxLinkId, OdxLinkRef
 from odxtools.odxtypes import DataType
@@ -111,6 +113,43 @@ class TestWriteDiagCodedTypes(unittest.TestCase):
         assert request2 is not None
         params2 = request2.parameters
         self.assertIsInstance(params2.length_key, LengthKeyParameter)
+
+
+class TestWriteTexts(unittest.TestCase):
+
+    def test_multiline_texts_round_trip(self) -> None:
+        db = odxtools.load_pdx_file("./examples/somersault.pdx")
+        text = "first line\n  second line\r\n\tthird line"
+
+        def get_objects(db: Database) -> tuple[DiagService, CompuConst]:
+            layer_raw = db.diag_layers.somersault_base_variant.diag_layer_raw
+            service = layer_raw.diag_comms_raw[0]
+            assert isinstance(service, DiagService)
+            assert layer_raw.diag_data_dictionary_spec is not None
+            dop = layer_raw.diag_data_dictionary_spec.data_object_props.boolean
+            itp = dop.compu_method.compu_internal_to_phys
+            assert itp is not None
+            compu_const = itp.compu_scales[0].compu_const
+            assert compu_const is not None
+            return service, compu_const
+
+        service, compu_const = get_objects(db)
+        service.long_name = text
+        service.semantic = text
+        compu_const.vt = text
+
+        # the texts must not change, regardless of how often they are written
+        for _ in range(2):
+            pdx_file = io.BytesIO()
+            odxtools.write_pdx_file(pdx_file, db)
+            db = Database()
+            db.add_pdx_file(pdx_file)
+            db.refresh()
+
+            service, compu_const = get_objects(db)
+            self.assertEqual(service.long_name, text)
+            self.assertEqual(service.semantic, text)
+            self.assertEqual(compu_const.vt, text)
 
 
 class TestWriteComparams(unittest.TestCase):

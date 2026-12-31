@@ -35,11 +35,26 @@ def _auxiliary_member_name(output_file_name: str) -> str:
     return zf_name
 
 
+def escape_xml_text(value: Any) -> str:
+    """Escape a value so that an XML parser returns it unchanged
+
+    Line breaks and tabs are written as character references: The
+    templates indent the output of macros, which would otherwise modify
+    all but the first line of a text, and XML parsers replace these
+    characters by spaces in attributes.
+    """
+    return html.escape(str(value)).translate({
+        ord("\t"): "&#9;",
+        ord("\n"): "&#10;",
+        ord("\r"): "&#13;"
+    })
+
+
 def make_xml_attrib(attrib_name: str, attrib_val: Any | None) -> str:
     if attrib_val is None:
         return ""
 
-    return f' {attrib_name}="{html.escape(str(attrib_val))}"'
+    return f' {attrib_name}="{escape_xml_text(attrib_val)}"'
 
 
 def make_bool_xml_attrib(attrib_name: str, attrib_val: bool | None) -> str:
@@ -219,6 +234,7 @@ def _write_pdx_archive(output_file: Union[str, "os.PathLike[Any]", IO[bytes]], d
             data_file.seek(0)
 
         jinja_env = jinja2.Environment(loader=jinja2.FileSystemLoader(templates_dir))
+        jinja_env.filters["e"] = escape_xml_text
         jinja_env.globals["getattr"] = getattr
         jinja_env.globals["hasattr"] = hasattr
         jinja_env.globals["odxraise"] = jinja2_odxraise_helper
