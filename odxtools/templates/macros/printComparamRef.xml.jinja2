@@ -9,7 +9,7 @@
 {%- macro printComparamRef(cp) %}
 <COMPARAM-REF {{make_ref_attribs(cp.spec_ref)}}>
   {%- if cp.value is string %}
-  <SIMPLE-VALUE>{{cp.value}}</SIMPLE-VALUE>
+  <SIMPLE-VALUE>{{cp.value|e}}</SIMPLE-VALUE>
   {{ pd.printDescription(cp.description) }}
   {%- elif cp.value is iterable %}
   {%- if hasattr(cp.value, "hex") %}
@@ -21,7 +21,7 @@
   {{ pd.printDescription(cp.description) }}
   {%- endif %}
   {%- else %}
-  <SIMPLE-VALUE>{{cp.value}}</SIMPLE-VALUE>
+  <SIMPLE-VALUE>{{cp.value|e}}</SIMPLE-VALUE>
   {{ pd.printDescription(cp.description) }}
   {%- endif %}
   {%- if cp.prot_stack_snref is not none %}

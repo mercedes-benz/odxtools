@@ -8,10 +8,10 @@
 {%- macro printSpecialData(sd) -%}
 <SD
  {%- if sd.semantic_info is not none %}
-{#- #} SI="{{sd.semantic_info}}"
+{#- #} SI="{{sd.semantic_info|e}}"
  {%- endif %}
  {%- if sd.text_identifier is not none %}
-{#- #} TI="{{sd.text_identifier}}"
+{#- #} TI="{{sd.text_identifier|e}}"
  {%- endif %}
  {#- -#}>{{sd.value|e}}</SD>
 {%- endmacro %}

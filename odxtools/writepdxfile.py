@@ -76,10 +76,10 @@ def make_ref_attribs(jinja_vars: dict[str, Any], ref: OdxLinkRef) -> str:
 
     for ref_frag in ref.ref_docs:
         if ref_frag in cur_docfrags:
-            return f"ID-REF=\"{ref.ref_id}\""
+            return f"ID-REF=\"{html.escape(ref.ref_id)}\""
 
     docfrag = ref.ref_docs[-1]
-    return f"ID-REF=\"{ref.ref_id}\" DOCREF=\"{docfrag.doc_name}\" DOCTYPE=\"{docfrag.doc_type.value}\""
+    return f"ID-REF=\"{html.escape(ref.ref_id)}\" DOCREF=\"{html.escape(docfrag.doc_name)}\" DOCTYPE=\"{docfrag.doc_type.value}\""
 
 
 __module_filename = inspect.getsourcefile(odxtools)

@@ -16,7 +16,7 @@
    #}
   {{ printComplexValue(val) | indent(2) }}
   {%- else %}
-  <SIMPLE-VALUE>{{val}}</SIMPLE-VALUE>
+  <SIMPLE-VALUE>{{val|e}}</SIMPLE-VALUE>
   {%- endif %}
   {%- endfor %}
 </{{tag_name}}>
@@ -39,19 +39,19 @@
 
 {%- macro printSimpleComparam(cp) %}
 <COMPARAM {{-peid.printElementIdAttribs(cp)}}
-          PARAM-CLASS="{{cp.param_class}}"
+          PARAM-CLASS="{{cp.param_class|e}}"
           CPTYPE="{{cp.cptype.value}}"
          {{make_xml_attrib("DISPLAY-LEVEL", cp.display_level)}}{#- #}
           CPUSAGE="{{cp.cpusage.value}}">
   {{ peid.printElementIdSubtags(cp)|indent(1) }}
-  <PHYSICAL-DEFAULT-VALUE>{{cp.physical_default_value_raw}}</PHYSICAL-DEFAULT-VALUE>
+  <PHYSICAL-DEFAULT-VALUE>{{cp.physical_default_value_raw|e}}</PHYSICAL-DEFAULT-VALUE>
  <DATA-OBJECT-PROP-REF {{make_ref_attribs(cp.dop_ref)}} />
 </COMPARAM>
 {%- endmacro %}
 
 {%- macro printComplexComparam(cp) %}
 <COMPLEX-COMPARAM {{-peid.printElementIdAttribs(cp)}}
-                  PARAM-CLASS="{{cp.param_class}}"
+                  PARAM-CLASS="{{cp.param_class|e}}"
                   CPTYPE="{{cp.cptype.value}}"
                   {{make_xml_attrib("DISPLAY-LEVEL", cp.display_level)}}{#- #}
                   CPUSAGE="{{cp.cpusage.value}}"

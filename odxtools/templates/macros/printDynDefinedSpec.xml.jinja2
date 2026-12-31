@@ -9,7 +9,7 @@
 <DYN-ID-DEF-MODE-INFOS>
   {%- for diddmi in dd_spec.dyn_id_def_mode_infos %}
   <DYN-ID-DEF-MODE-INFO>
-    <DEF-MODE>{{ diddmi.def_mode }}</DEF-MODE>
+    <DEF-MODE>{{ diddmi.def_mode|e }}</DEF-MODE>
     {%- if diddmi.clear_dyn_def_message_ref is not none %}
     <CLEAR-DYN-DEF-MESSAGE-REF {{make_ref_attribs(diddmi.clear_dyn_def_message_ref)}} />
     {%- endif %}

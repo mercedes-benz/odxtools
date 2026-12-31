@@ -13,7 +13,7 @@
               {#- #} DIRECTION="{{session_desc.direction.value}}">
   {{ peid.printElementIdSubtags(session_desc)}}
   {%- if session_desc.partnumber is not none %}
-  <PARTNUMBER>{{session_desc.partnumber}}</PARTNUMBER>
+  <PARTNUMBER>{{session_desc.partnumber|e}}</PARTNUMBER>
   {%- endif %}
   {%- if session_desc.priority is not none %}
   <PRIORITY>{{session_desc.priority}}</PRIORITY>

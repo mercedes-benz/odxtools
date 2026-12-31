@@ -141,7 +141,7 @@
    <SHORT-NAME>{{dtc.short_name}}</SHORT-NAME>
    <TROUBLE-CODE>{{dtc.trouble_code}}</TROUBLE-CODE>
   {%- if dtc.display_trouble_code is not none   %}
-   <DISPLAY-TROUBLE-CODE>{{dtc.display_trouble_code}}</DISPLAY-TROUBLE-CODE>
+   <DISPLAY-TROUBLE-CODE>{{dtc.display_trouble_code|e}}</DISPLAY-TROUBLE-CODE>
   {%- endif %}
    <TEXT {{- make_xml_attrib("TI", dtc.text.text_identifier) }}>{{dtc.text|e}}</TEXT>
   {%- if not dtc.level is none   %}

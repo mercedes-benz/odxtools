@@ -41,7 +41,7 @@
 {%- macro printUnit(unit) -%}
 <UNIT {{-peid.printElementIdAttribs(unit)}}>
  {{ peid.printElementIdSubtags(unit)|indent(1) }}
- <DISPLAY-NAME>{{ unit.display_name }}</DISPLAY-NAME>
+ <DISPLAY-NAME>{{ unit.display_name|e }}</DISPLAY-NAME>
  {%- if unit.factor_si_to_unit is not none %}
  <FACTOR-SI-TO-UNIT>{{ unit.factor_si_to_unit }}</FACTOR-SI-TO-UNIT>
  {%- endif %}

@@ -8,14 +8,14 @@
 {%- macro printLibrary(library) %}
 <LIBRARY{#- #} {{-peid.printElementIdAttribs(library)}}{# -#}>
   {{ peid.printElementIdSubtags(library)|indent(1) }}
-  <CODE-FILE>{{library.code_file}}</CODE-FILE>
+  <CODE-FILE>{{library.code_file|e}}</CODE-FILE>
   {%- if library.encryption is not none %}
-  <ENCRYPTION>{{library.encryption}}</ENCRYPTION>
+  <ENCRYPTION>{{library.encryption|e}}</ENCRYPTION>
   {%- endif %}
-  <SYNTAX>{{library.syntax}}</SYNTAX>
-  <REVISION>{{library.revision}}</REVISION>
+  <SYNTAX>{{library.syntax|e}}</SYNTAX>
+  <REVISION>{{library.revision|e}}</REVISION>
   {%- if library.entrypoint is not none %}
-  <ENTRYPOINT>{{library.entrypoint}}</ENTRYPOINT>
+  <ENTRYPOINT>{{library.entrypoint|e}}</ENTRYPOINT>
   {%- endif %}
 </LIBRARY>
 {%- endmacro %}

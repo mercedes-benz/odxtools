@@ -6,7 +6,7 @@
 {%- macro printStateTransitionRef(st_ref) -%}
 <STATE-TRANSITION-REF {{make_ref_attribs(st_ref)}}>
   {%- if st_ref.value is not none %}
-  <VALUE>{{ st_ref.value }}</VALUE>
+  <VALUE>{{ st_ref.value|e }}</VALUE>
   {%- endif %}
   {%- if st_ref.in_param_if_snref is not none %}
   <IN-PARAM-IF-SNREF SHORT-NAME="{{ st_ref.in_param_if_snref }}" />
