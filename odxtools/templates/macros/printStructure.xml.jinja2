@@ -3,20 +3,11 @@
  # SPDX-License-Identifier: MIT
 -#}
 
-{%- import('macros/printElementId.xml.jinja2') as peid %}
-{%- import('macros/printParam.xml.jinja2') as pp %}
+{%- import('macros/printBasicStructure.xml.jinja2') as pbs %}
 
 {%- macro printStructure(st) -%}
-<STRUCTURE {{-peid.printElementIdAttribs(st)}}
+<STRUCTURE {{-pbs.printBasicStructureAttribs(st)}}
            {{- make_bool_xml_attrib("IS-VISIBLE", st.is_visible_raw) }}{#- #}>
- {{ peid.printElementIdSubtags(st)|indent(1) }}
-{%- if st.byte_size is not none %}
- <BYTE-SIZE>{{st.byte_size}}</BYTE-SIZE>
-{%- endif %}
- <PARAMS>
-{%- for param in st.parameters -%}
-  {{ pp.printParam(param)|indent(2)}}
-{%- endfor %}
- </PARAMS>
+ {{- pbs.printBasicStructureSubtags(st) }}
 </STRUCTURE>
 {%- endmacro -%}

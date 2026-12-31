@@ -7,8 +7,8 @@
 {%- import('macros/printParam.xml.jinja2') as pparam %}
 
 {%- macro printEnvData(env_data) %}
-<ENV-DATA {{ pbs.printBasicStructureAttribs(env_data) }}>
-  {{ pbs.printBasicStructureSubtags(env_data)|indent(1) }}
+<ENV-DATA {{- pbs.printBasicStructureAttribs(env_data) }}>
+  {{- pbs.printBasicStructureSubtags(env_data)|indent(1) }}
   {%- if not env_data.dtc_values %}
   <ALL-VALUE/>
   {%- else %}

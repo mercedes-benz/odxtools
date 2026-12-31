@@ -8,10 +8,10 @@
 {%- import('macros/printDOP.xml.jinja2') as pdop %}
 
 {%- macro printMux(mux) %}
-<MUX {{-peid.printElementIdAttribs(mux)}}
+<MUX {{-pdop.printComplexDopAttribs(mux)}}
      {{-make_bool_xml_attrib("IS-VISIBLE", mux.is_visible_raw)}}
      {#- #}>
-  {{ peid.printElementIdSubtags(mux)|indent(1) }}
+  {{- pdop.printComplexDopSubtags(mux)|indent(1) }}
   <BYTE-POSITION>{{mux.byte_position}}</BYTE-POSITION>
   <SWITCH-KEY>
     <BYTE-POSITION>{{mux.switch_key.byte_position}}</BYTE-POSITION>
