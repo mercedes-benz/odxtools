@@ -4,6 +4,8 @@ from typing import Any, cast
 from xml.etree import ElementTree
 
 from .audience import Audience
+from .diagcomm import DiagComm
+from .diaglayers.diaglayer import DiagLayer
 from .direction import Direction
 from .ecumem import EcuMem
 from .element import NamedElement
@@ -39,6 +41,12 @@ class SessionDesc(NamedElement):
     @property
     def flash_classes(self) -> NamedItemList[FlashClass]:
         return self._flash_classes
+
+    def get_diag_comm(self, diag_layer: DiagLayer) -> DiagComm | None:
+        if self.diag_comm_snref is None:
+            return None
+
+        return resolve_snref(self.diag_comm_snref, diag_layer.diag_comms, DiagComm)
 
     @staticmethod
     def from_et(et_element: ElementTree.Element, context: OdxDocContext) -> "SessionDesc":
@@ -109,4 +117,5 @@ class SessionDesc(NamedElement):
             self.session_snref, sessions, Session, use_weakrefs=context.use_weakrefs)
 
         # diag_comm_snref cannot be uniquely resolved ahead of time as
-        # it depends on the diag layer which is used
+        # it depends on the diag layer which is used; call
+        # get_diag_comm(diag_layer) once the active layer is known.
