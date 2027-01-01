@@ -927,6 +927,66 @@ class TestMinMaxLengthType(unittest.TestCase):
                 state,
             )
 
+    def test_encode_min_max_length_type_contains_termination(self) -> None:
+        """Values which would be cut off by the receiver cannot be encoded."""
+        invalid_values: list[tuple[DataType, Termination, str | bytes]] = [
+            (DataType.A_BYTEFIELD, Termination.HEX_FF, bytes([0x12, 0xFF, 0x34])),
+            (DataType.A_BYTEFIELD, Termination.HEX_FF, bytes([0x12, 0x34, 0xFF])),
+            (DataType.A_BYTEFIELD, Termination.ZERO, bytes([0x12, 0x00, 0x34])),
+            (DataType.A_ASCIISTRING, Termination.HEX_FF, "A\xffB"),
+            (DataType.A_UTF8STRING, Termination.ZERO, "A\0B"),
+            (DataType.A_UNICODE2STRING, Termination.ZERO, "A\0B"),
+            (DataType.A_UNICODE2STRING, Termination.HEX_FF, "A\uffffB"),
+        ]
+        for base_data_type, termination, value in invalid_values:
+            for is_end_of_pdu in (False, True):
+                with self.subTest(
+                        base_data_type=base_data_type,
+                        termination=termination,
+                        value=value,
+                        is_end_of_pdu=is_end_of_pdu):
+                    dct = MinMaxLengthType(
+                        base_data_type=base_data_type,
+                        min_length=0,
+                        termination=termination,
+                    )
+                    with self.assertRaises(EncodeError):
+                        dct.encode_into_pdu(value, EncodeState(is_end_of_pdu=is_end_of_pdu))
+
+        # in non-strict mode, there is a warning but the value is
+        # encoded regardless
+        dct = MinMaxLengthType(
+            base_data_type=DataType.A_BYTEFIELD,
+            min_length=0,
+            termination=Termination.HEX_FF,
+        )
+        state = EncodeState(is_end_of_pdu=False)
+        with patch("odxtools.exceptions.strict_mode", False):
+            with self.assertLogs("odxtools", "WARNING"):
+                dct.encode_into_pdu(bytes([0x12, 0xFF, 0x34]), state)
+        self.assertEqual(state.coded_message.hex(), "12ff34ff")
+
+    def test_encode_min_max_length_type_termination_without_effect(self) -> None:
+        """Values may contain the termination where the receiver does not look for it."""
+        valid_values: list[tuple[str, DataType, Termination, int, str | bytes]] = [
+            ("minimum length", DataType.A_BYTEFIELD, Termination.HEX_FF, 2, b"\xff\xff\x34"),
+            ("minimum length", DataType.A_UTF8STRING, Termination.ZERO, 1, "\0A"),
+            ("alignment", DataType.A_UNICODE2STRING, Termination.ZERO, 0, "\u0100\u0041"),
+            ("single byte", DataType.A_UNICODE2STRING, Termination.HEX_FF, 0, "\u12ff\u3456"),
+            ("end of PDU", DataType.A_BYTEFIELD, Termination.END_OF_PDU, 0, b"\x00\xff\x34"),
+        ]
+        for reason, base_data_type, termination, min_length, value in valid_values:
+            with self.subTest(reason=reason, base_data_type=base_data_type):
+                dct = MinMaxLengthType(
+                    base_data_type=base_data_type,
+                    min_length=min_length,
+                    termination=termination,
+                )
+                encode_state = EncodeState(is_end_of_pdu=(termination == Termination.END_OF_PDU))
+                dct.encode_into_pdu(value, encode_state)
+                decode_state = DecodeState(bytes(encode_state.coded_message))
+                self.assertEqual(dct.decode_from_pdu(decode_state), value)
+
     def test_end_to_end(self) -> None:
         # diag coded types
         diagcodedtypes = {
