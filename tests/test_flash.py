@@ -424,7 +424,8 @@ def test_resolve_flash_diag_comm_and_out_param_snrefs() -> None:
         diag_comm_snref="compulsory_program",
         direction=Direction.DOWNLOAD,
     )
-    assert session_desc_job.get_diag_comm(diag_layer) is diag_layer.single_ecu_jobs.compulsory_program
+    assert session_desc_job.get_diag_comm(
+        diag_layer) is diag_layer.single_ecu_jobs.compulsory_program
 
     session_desc_none = SessionDesc(
         short_name="sess_desc_without_dc",
@@ -441,7 +442,8 @@ def test_resolve_flash_diag_comm_and_out_param_snrefs() -> None:
         out_param_if_snref="num_flips_done",
     )
     assert ident_desc_snref.get_diag_comm(diag_layer) is diag_layer.services.do_forward_flips
-    expected_param = diag_layer.services.do_forward_flips.positive_responses[0].parameters.num_flips_done
+    expected_param = diag_layer.services.do_forward_flips.positive_responses[
+        0].parameters.num_flips_done
     assert ident_desc_snref.get_out_param_if(diag_layer) is expected_param
 
     # IdentDesc.get_out_param_if with nested OUT-PARAM-IF-SNPATHREF
