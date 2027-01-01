@@ -405,7 +405,7 @@ def test_write_flash() -> None:
     assert expected_xml == actual_xml
 
 
-def test_resolve_flash_diag_comm_and_out_param_snrefs() -> None:
+def test_resolve_flash_diag_comm_and_out_param_snrefs(monkeypatch: pytest.MonkeyPatch) -> None:
     db = load_pdx_file("./examples/somersault.pdx")
     diag_layer = db.ecus.somersault_lazy
 
@@ -540,3 +540,15 @@ def test_resolve_flash_diag_comm_and_out_param_snrefs() -> None:
             diag_comm_snref="do_forward_flips",
             ident_if_snref="foo",
         ).get_out_param_if(diag_layer)
+
+    # Non-strict mode returns None instead of raising
+    monkeypatch.setattr(odxtools.exceptions, "strict_mode", False)
+    assert IdentDesc(
+        diag_comm_snref="do_forward_flips",
+        ident_if_snref="foo",
+    ).get_out_param_if(diag_layer) is None
+    assert IdentDesc(
+        diag_comm_snref="do_forward_flips",
+        ident_if_snref="foo",
+        out_param_if_snpathref="num_flips_done.nested",
+    ).get_out_param_if(diag_layer) is None

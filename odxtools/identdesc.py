@@ -56,20 +56,21 @@ class IdentDesc:
         pass
 
     def _resolve_snrefs(self, context: SnRefContext) -> None:
-        # diag_comm_snref and out_param_if_sn(path)ref cannot be uniquely
-        # resolved ahead of time because an ECU-MEM-CONNECTOR can apply
-        # to multiple diagnostic layers; call get_diag_comm(diag_layer)
-        # or get_out_param_if(diag_layer) once the active layer is known.
-        # ident_if_snref remains unresolved because multiple sessions or
-        # datablocks may define idents with the same short name and it
-        # is ambiguous whether it targets EXPECTED-IDENTs, OWN-IDENTs,
-        # or both.
-        pass
+        """Leave SNREFs unresolved until a DiagLayer is known.
+
+        diag_comm_snref and out_param_if_sn(path)ref cannot be uniquely
+        resolved ahead of time because an ECU-MEM-CONNECTOR can apply
+        to multiple diagnostic layers; call get_diag_comm(diag_layer)
+        or get_out_param_if(diag_layer) once the active layer is known.
+        ident_if_snref is also left unresolved here because an ECU-MEM
+        contains separate SESSION and DATABLOCK containers that may each
+        define EXPECTED-IDENT or OWN-IDENT entries with the same short name.
+        """
 
     def get_diag_comm(self, diag_layer: DiagLayer) -> DiagComm:
         return resolve_snref(self.diag_comm_snref, diag_layer.diag_comms, DiagComm)
 
-    def get_out_param_if(self, diag_layer: DiagLayer) -> Parameter | OutputParam:
+    def get_out_param_if(self, diag_layer: DiagLayer) -> Parameter | OutputParam | None:
         if self.out_param_if_snref is not None:
             path_chunks = [self.out_param_if_snref]
         elif self.out_param_if_snpathref is not None:
@@ -77,17 +78,20 @@ class IdentDesc:
         else:
             odxraise(f"IDENT-DESC for DIAG-COMM '{self.diag_comm_snref}' specifies "
                      f"neither OUT-PARAM-IF-SNREF nor OUT-PARAM-IF-SNPATHREF")
+            return None
 
         diag_comm = self.get_diag_comm(diag_layer)
         params: list[Parameter] | list[OutputParam]
         if isinstance(diag_comm, DiagService):
             if not diag_comm.positive_responses:
                 odxraise(f"DIAG-SERVICE '{diag_comm.short_name}' has no positive responses")
+                return None
             params = list(diag_comm.positive_responses[0].parameters)
         elif isinstance(diag_comm, SingleEcuJob):
             params = list(diag_comm.output_params)
         else:
             odxraise(f"IDENT-DESC references unsupported DIAG-COMM type {type(diag_comm).__name__}")
+            return None
 
         for idx, chunk in enumerate(path_chunks):
             param = resolve_snref(chunk, params)
@@ -95,12 +99,16 @@ class IdentDesc:
                 if not isinstance(param, (Parameter, OutputParam)):
                     odxraise(f"Reference '{chunk}' points to a {type(param).__name__} "
                              f"object while expecting Parameter or OutputParam")
+                    return None
                 return param
 
             dop = getattr(param, "dop", None)
             if not isinstance(dop, BasicStructure):
-                odxraise(f"Expected parameter '{chunk}' to be a composite structure "
-                         f"when resolving '{self.out_param_if_snpathref}'")
+                odxraise(f"Expected parameter '{chunk}' to have a BasicStructure DOP "
+                         f"when resolving '{self.out_param_if_snpathref}', "
+                         f"got {type(dop).__name__}")
+                return None
             params = list(dop.parameters)
 
-        raise AssertionError("unreachable")
+        odxraise(f"Could not resolve OUT-PARAM-IF path '{self.out_param_if_snpathref}'")
+        return None
