@@ -11,7 +11,7 @@ from .encodestate import EncodeState
 from .encoding import get_string_encoding
 from .exceptions import DecodeError, EncodeError, odxassert, odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
-from .odxtypes import AtomicOdxType, BytesTypes, DataType
+from .odxtypes import AtomicOdxType, ByteSequence, BytesTypes, DataType
 from .termination import Termination
 from .utils import dataclass_fields_asdict
 
@@ -73,6 +73,29 @@ class MinMaxLengthType(DiagCodedType):
                 termination_sequence = bytes([0xFF, 0xFF])
         return termination_sequence
 
+    def __find_termination(self, data: ByteSequence, begin: int, end: int) -> int:
+        """Returns the position of the termination sequence for the value
+        which starts at `begin`.
+
+        If there is none before `end`, -1 is returned.
+        """
+        termination_sequence = self.__termination_sequence()
+        pos = begin + self.min_length
+        while (pos := data.find(termination_sequence, pos, end)) >= 0:
+            # the alignment of the termination sequence must be
+            # correct for it to be a termination sequence: two-byte
+            # termination sequences must be word aligned relative to
+            # the beginning of the parameter. (e.g., an odd-aligned
+            # double-zero for UTF-16 strings is *not* a termination
+            # sequence!)
+            if (pos - begin) % len(termination_sequence) == 0:
+                return pos
+
+            # Try again one byte further...
+            pos += 1
+
+        return -1
+
     @override
     def encode_into_pdu(self, internal_value: AtomicOdxType, encode_state: EncodeState) -> None:
 
@@ -113,6 +136,13 @@ class MinMaxLengthType(DiagCodedType):
                 f"(Is: {data_length} bytes.)", EncodeError)
             data_length = int(self.max_length)
 
+        if self.termination != Termination.END_OF_PDU and self.__find_termination(
+                raw_value, 0, data_length) >= 0:
+            odxraise(
+                f"Encoded value for MinMaxLengthType must not contain the "
+                f"termination sequence 0x{self.__termination_sequence().hex()}. "
+                f"(Is: 0x{raw_value.hex()})", EncodeError)
+
         encode_state.emplace_atomic_value(
             internal_value=raw_value,
             used_mask=None,
@@ -121,9 +151,6 @@ class MinMaxLengthType(DiagCodedType):
             base_type_encoding=None,
             is_highlow_byte_order=True,
         )
-
-        # TODO: ensure that the termination delimiter is not
-        # encountered within the encoded value.
 
         odxassert(
             self.termination != Termination.END_OF_PDU or encode_state.is_end_of_pdu,
@@ -163,34 +190,14 @@ class MinMaxLengthType(DiagCodedType):
             # the end of the PDU or if a termination sequence is
             # found.
 
-            # Find the location of the termination sequence. The
-            # problem here is that the alignment of the termination
-            # sequence must be correct for it to be a termination
-            # sequence. (e.g., an odd-aligned double-zero for UTF-16
-            # strings is *not* a termination sequence!)
-            terminator_pos = orig_cursor_pos + self.min_length
-            while True:
-                terminator_pos = decode_state.coded_message.find(termination_seq, terminator_pos,
-                                                                 max_terminator_pos)
-                if terminator_pos < 0:
-                    # termination sequence was not found, i.e., we
-                    # are terminated by either the end of the PDU or
-                    # our maximum size. (whatever is the smaller
-                    # value.)
-                    byte_length = max_terminator_pos - orig_cursor_pos
-                    break
-                elif (terminator_pos - orig_cursor_pos) % len(termination_seq) == 0:
-                    # we found the termination sequence at a position
-                    # and it is correctly aligned (two-byte
-                    # termination sequences must be word aligned
-                    # relative to the beginning of the parameter)!
-                    byte_length = terminator_pos - orig_cursor_pos
-                    break
-                else:
-                    # we found the termination sequence, but its
-                    # alignment was incorrect. Try again one byte
-                    # further...
-                    terminator_pos += 1
+            terminator_pos = self.__find_termination(coded_message, orig_cursor_pos,
+                                                     max_terminator_pos)
+            if terminator_pos < 0:
+                # termination sequence was not found, i.e., we are
+                # terminated by either the end of the PDU or our
+                # maximum size. (whatever is the smaller value.)
+                terminator_pos = max_terminator_pos
+            byte_length = terminator_pos - orig_cursor_pos
 
             # Extract the value
             value = decode_state.extract_atomic_value(
