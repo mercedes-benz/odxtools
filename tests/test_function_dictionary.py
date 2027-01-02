@@ -6,13 +6,10 @@ from typing import Any
 from xml.etree import ElementTree
 
 import jinja2
-from packaging.version import Version
 
 import odxtools
 from examples.somersaultecu import database as somersault_db
-from odxtools.componentconnector import ComponentConnector
 from odxtools.nameditemlist import NamedItemList
-from odxtools.odxdoccontext import OdxDocContext
 from odxtools.odxlink import DocType, OdxDocFragment
 from odxtools.writepdxfile import (jinja2_odxraise_helper, make_bool_xml_attrib, make_ref_attribs,
                                    make_xml_attrib, set_category_docfrag, set_layer_docfrag)
@@ -76,26 +73,20 @@ function_dictionary_xml_str = """<?xml version="1.0" encoding="UTF-8" standalone
                   <TABLE-ROW-SNREF SHORT-NAME="forward_grudging" />
                 </TABLE-ROW-CONNECTOR>
               </TABLE-ROW-CONNECTORS>
-              <!--
-                  TODO: the somersault example does not yet feature environment datas
-                  <ENV-DATA-CONNECTORS>
-                  <ENV-DATA-CONNECTOR>
+              <ENV-DATA-CONNECTORS>
+                <ENV-DATA-CONNECTOR>
                   <SHORT-NAME>my_ed_conn</SHORT-NAME>
-                  <ENV-DATA-DESC-REF ID-REF="TODO" DOCREF="somersault" DOCTYPE="CONTAINER"/>
-                  <ENV-DATA-SNREF SHORT-NAME="TODO" />
-                  </ENV-DATA-CONNECTOR>
-                  </ENV-DATA-CONNECTORS>
-              -->
-              <!--
-                  TODO: the somersault example does not yet feature DTCs
-                  <DTC-CONNECTORS>
-                  <DTC-CONNECTOR>
+                  <ENV-DATA-DESC-REF ID-REF="somersault.EDD.mishap_details" DOCREF="somersault" DOCTYPE="CONTAINER"/>
+                  <ENV-DATA-SNREF SHORT-NAME="dizziness" />
+                </ENV-DATA-CONNECTOR>
+              </ENV-DATA-CONNECTORS>
+              <DTC-CONNECTORS>
+                <DTC-CONNECTOR>
                   <SHORT-NAME>my_dtc_conn</SHORT-NAME>
-                  <DTC-DOP-REF ID-REF="TODO" DOCREF="somersault" DOCTYPE="CONTAINER"/>
-                  <DTC-SNREF SHORT-NAME="TODO" />
-                  </DTC-CONNECTOR>
-                  </DTC-CONNECTORS>
-              -->
+                  <DTC-DOP-REF ID-REF="somersault.DOP.mishap" DOCREF="somersault" DOCTYPE="CONTAINER"/>
+                  <DTC-SNREF SHORT-NAME="too_dizzy" />
+                </DTC-CONNECTOR>
+              </DTC-CONNECTORS>
             </DIAG-OBJECT-CONNECTOR>
           </COMPONENT-CONNECTOR>
           <COMPONENT-CONNECTOR>
@@ -246,6 +237,16 @@ def test_create_function_dictionary_from_et() -> None:
     assert cc.diag_object_connector is not None
     assert cc.diag_object_connector.short_name == "my_do_conn"
 
+    edc = cc.diag_object_connector.env_data_connectors.my_ed_conn
+    assert edc.env_data_desc.short_name == "mishap_details"
+    assert edc.env_data.short_name == "dizziness"
+    assert edc.env_data.dtc_values == [0x1001]
+
+    dtcc = cc.diag_object_connector.dtc_connectors.my_dtc_conn
+    assert dtcc.dtc_dop.short_name == "mishap"
+    assert dtcc.dtc.short_name == "too_dizzy"
+    assert dtcc.dtc.trouble_code == 0x1001
+
     cc = fn.component_connectors[1]
     assert cc.diag_object_connector_ref is not None
     assert cc.diag_object_connector is not None
@@ -305,52 +306,3 @@ def test_write_function_dictionary() -> None:
     actual_xml = rawodx2.replace(" ", "").upper()
 
     assert expected_xml == actual_xml
-
-
-# the somersault example does not feature environment datas and DTCs,
-# so the connectors to them are tested separately
-component_connector_xml_str = """
-<COMPONENT-CONNECTOR>
-  <BASE-VARIANT-REF ID-REF="my_ecu.base_variant" DOCREF="my_ecu" DOCTYPE="CONTAINER" />
-  <DIAG-OBJECT-CONNECTOR ID="fd_test.my_do_conn">
-    <SHORT-NAME>my_do_conn</SHORT-NAME>
-    <ENV-DATA-CONNECTORS>
-      <ENV-DATA-CONNECTOR>
-        <SHORT-NAME>my_ed_conn</SHORT-NAME>
-        <ENV-DATA-DESC-REF ID-REF="my_ecu.env_data_desc" DOCREF="my_ecu" DOCTYPE="CONTAINER" />
-        <ENV-DATA-SNREF SHORT-NAME="my_env_data" />
-      </ENV-DATA-CONNECTOR>
-    </ENV-DATA-CONNECTORS>
-    <DTC-CONNECTORS>
-      <DTC-CONNECTOR>
-        <SHORT-NAME>my_dtc_conn</SHORT-NAME>
-        <DTC-DOP-REF ID-REF="my_ecu.dtc_dop" DOCREF="my_ecu" DOCTYPE="CONTAINER" />
-        <DTC-SNREF SHORT-NAME="my_dtc" />
-      </DTC-CONNECTOR>
-    </DTC-CONNECTORS>
-  </DIAG-OBJECT-CONNECTOR>
-</COMPONENT-CONNECTOR>
-"""
-
-
-def test_write_env_data_and_dtc_connectors() -> None:
-    context = OdxDocContext(Version("2.2.0"), doc_frags)
-    cc = ComponentConnector.from_et(ElementTree.fromstring(component_connector_xml_str), context)
-    assert cc.diag_object_connector is not None
-    assert len(cc.diag_object_connector.env_data_connectors) == 1
-    assert len(cc.diag_object_connector.dtc_connectors) == 1
-
-    templates_dir = Path(odxtools.__file__).parent / "templates"
-    jinja_env = jinja2.Environment(loader=jinja2.FileSystemLoader(templates_dir))
-    jinja_env.globals["odxraise"] = jinja2_odxraise_helper
-    jinja_env.globals["make_xml_attrib"] = make_xml_attrib
-    jinja_env.globals["make_bool_xml_attrib"] = make_bool_xml_attrib
-    jinja_env.globals["make_ref_attribs"] = lambda ref: make_ref_attribs(
-        {"cur_docfrags": doc_frags}, ref)
-    jinja_env.globals["getattr"] = getattr
-    jinja_env.globals["hasattr"] = hasattr
-    rendered = jinja_env.from_string("{% import 'macros/printComponentConnector.xml.jinja2' as m %}"
-                                     "{{ m.printComponentConnector(cc) }}").render(cc=cc)
-
-    cc2 = ComponentConnector.from_et(ElementTree.fromstring(rendered), context)
-    assert cc2 == cc

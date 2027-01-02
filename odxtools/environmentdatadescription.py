@@ -92,10 +92,12 @@ class EnvironmentDataDescription(ComplexDop):
         super()._resolve_odxlinks(odxlinks)
 
         # ODX 2.0 specifies environment data objects here, ODX 2.2
-        # uses references
+        # uses references. The referenced objects end up in the
+        # `env_datas` field, so they must not be weakref proxies.
         if self.env_data_refs:
-            self.env_datas = NamedItemList(
-                [odxlinks.resolve(x, EnvironmentData) for x in self.env_data_refs])
+            self.env_datas = NamedItemList([
+                odxlinks.resolve(x, EnvironmentData, use_weakrefs=False) for x in self.env_data_refs
+            ])
         else:
             for ed in self.env_datas:
                 ed._resolve_odxlinks(odxlinks)
