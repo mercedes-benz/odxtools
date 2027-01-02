@@ -12,15 +12,30 @@ import odxtools
 from examples.somersaultecu import database as somersault_db
 from odxtools.addrdeffilter import AddrdefFilter
 from odxtools.addrdefphyssegment import AddrdefPhysSegment
+from odxtools.compumethods.compucategory import CompuCategory
+from odxtools.compumethods.identicalcompumethod import IdenticalCompuMethod
+from odxtools.dataobjectproperty import DataObjectProperty
+from odxtools.diagservice import DiagService
+from odxtools.direction import Direction
 from odxtools.exceptions import OdxError, odxrequire
 from odxtools.externflashdata import ExternFlashdata
+from odxtools.identdesc import IdentDesc
 from odxtools.internflashdata import InternFlashdata
 from odxtools.loadfile import load_pdx_file
 from odxtools.nameditemlist import NamedItemList
 from odxtools.negoffset import NegOffset
-from odxtools.odxlink import DocType, OdxDocFragment
+from odxtools.odxlink import DocType, OdxDocFragment, OdxLinkId, OdxLinkRef
+from odxtools.odxtypes import DataType
+from odxtools.outputparam import OutputParam
+from odxtools.parameters.valueparameter import ValueParameter
+from odxtools.physicaltype import PhysicalType
+from odxtools.response import Response, ResponseType
+from odxtools.sessiondesc import SessionDesc
+from odxtools.singleecujob import SingleEcuJob
 from odxtools.sizedeffilter import SizedefFilter
 from odxtools.sizedefphyssegment import SizedefPhysSegment
+from odxtools.standardlengthtype import StandardLengthType
+from odxtools.structure import Structure
 from odxtools.writepdxfile import (jinja2_odxraise_helper, make_bool_xml_attrib, make_ref_attribs,
                                    make_xml_attrib, set_category_docfrag, set_layer_docfrag)
 
@@ -388,3 +403,203 @@ def test_write_flash() -> None:
     actual_xml = rawodx2.replace(" ", "").upper()
 
     assert expected_xml == actual_xml
+
+
+def test_resolve_flash_diag_comm_and_out_param_snrefs(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = load_pdx_file("./examples/somersault.pdx")
+    diag_layer = db.ecus.somersault_lazy
+
+    # SessionDesc.get_diag_comm
+    session_desc = SessionDesc(
+        short_name="sess_desc_with_dc",
+        session_snref="my_session",
+        diag_comm_snref="session_start",
+        direction=Direction.DOWNLOAD,
+    )
+    assert session_desc.get_diag_comm(diag_layer) is diag_layer.services.session_start
+
+    session_desc_job = SessionDesc(
+        short_name="sess_desc_with_job",
+        session_snref="my_session",
+        diag_comm_snref="compulsory_program",
+        direction=Direction.DOWNLOAD,
+    )
+    assert session_desc_job.get_diag_comm(
+        diag_layer) is diag_layer.single_ecu_jobs.compulsory_program
+
+    session_desc_none = SessionDesc(
+        short_name="sess_desc_without_dc",
+        session_snref="my_session",
+        diag_comm_snref=None,
+        direction=Direction.DOWNLOAD,
+    )
+    assert session_desc_none.get_diag_comm(diag_layer) is None
+
+    # IdentDesc.get_diag_comm and get_out_param_if with OUT-PARAM-IF-SNREF
+    ident_desc_snref = IdentDesc(
+        diag_comm_snref="do_forward_flips",
+        ident_if_snref="foo",
+        out_param_if_snref="num_flips_done",
+    )
+    assert ident_desc_snref.get_diag_comm(diag_layer) is diag_layer.services.do_forward_flips
+    expected_param = diag_layer.services.do_forward_flips.positive_responses[
+        0].parameters.num_flips_done
+    assert ident_desc_snref.get_out_param_if(diag_layer) is expected_param
+
+    # IdentDesc.get_out_param_if with nested OUT-PARAM-IF-SNPATHREF
+    leaf_dop_id = OdxLinkId("dop.uint8", doc_frags)
+    leaf_dop = DataObjectProperty(
+        odx_id=leaf_dop_id,
+        short_name="uint8_dop",
+        diag_coded_type=StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+        physical_type=PhysicalType(base_data_type=DataType.A_UINT32),
+        compu_method=IdenticalCompuMethod(
+            category=CompuCategory.IDENTICAL,
+            internal_type=DataType.A_UINT32,
+            physical_type=DataType.A_UINT32),
+    )
+    leaf_param = ValueParameter(short_name="version", dop_ref=OdxLinkRef.from_id(leaf_dop_id))
+    leaf_param._dop = leaf_dop
+    struct_id = OdxLinkId("struct.info", doc_frags)
+    info_struct = Structure(
+        odx_id=struct_id,
+        short_name="info_struct",
+        parameters=NamedItemList([leaf_param]),
+    )
+    outer_param = ValueParameter(short_name="info", dop_ref=OdxLinkRef.from_id(struct_id))
+    outer_param._dop = info_struct
+    pos_resp = Response(
+        odx_id=OdxLinkId("resp.ident", doc_frags),
+        short_name="ident_resp",
+        response_type=ResponseType.POSITIVE,
+        parameters=NamedItemList([outer_param]),
+    )
+    ident_service = DiagService(
+        odx_id=OdxLinkId("svc.read_ident", doc_frags),
+        short_name="read_ident",
+        request_ref=OdxLinkRef("req.dummy", doc_frags),
+        pos_response_refs=[OdxLinkRef.from_id(pos_resp.odx_id)],
+    )
+    ident_service._positive_responses = NamedItemList([pos_resp])
+
+    # SingleEcuJob output param
+    job_out_param = OutputParam(
+        odx_id=OdxLinkId("out.job_ver", doc_frags),
+        short_name="job_version",
+        dop_base_ref=OdxLinkRef.from_id(leaf_dop_id),
+    )
+    job_out_param._dop = leaf_dop
+    ident_job = SingleEcuJob(
+        odx_id=OdxLinkId("job.read_ident", doc_frags),
+        short_name="read_ident_job",
+        output_params=NamedItemList([job_out_param]),
+    )
+
+    diag_layer.diag_comms.append(ident_service)
+    diag_layer.diag_comms.append(ident_job)
+
+    ident_desc_snpath = IdentDesc(
+        diag_comm_snref="read_ident",
+        ident_if_snref="foo",
+        out_param_if_snpathref="info.version",
+    )
+    assert ident_desc_snpath.get_out_param_if(diag_layer) is leaf_param
+
+    ident_desc_job = IdentDesc(
+        diag_comm_snref="read_ident_job",
+        ident_if_snref="foo",
+        out_param_if_snref="job_version",
+    )
+    assert ident_desc_job.get_diag_comm(diag_layer) is ident_job
+    assert ident_desc_job.get_out_param_if(diag_layer) is job_out_param
+
+    # Error cases
+    with pytest.raises(OdxError):
+        IdentDesc(
+            diag_comm_snref="unknown_comm",
+            ident_if_snref="foo",
+            out_param_if_snref="x",
+        ).get_diag_comm(diag_layer)
+
+    with pytest.raises(OdxError):
+        IdentDesc(
+            diag_comm_snref="do_forward_flips",
+            ident_if_snref="foo",
+            out_param_if_snref="unknown_param",
+        ).get_out_param_if(diag_layer)
+
+    with pytest.raises(OdxError):
+        IdentDesc(
+            diag_comm_snref="do_forward_flips",
+            ident_if_snref="foo",
+            out_param_if_snpathref="num_flips_done.nested",
+        ).get_out_param_if(diag_layer)
+
+    with pytest.raises(OdxError):
+        IdentDesc(
+            diag_comm_snref="do_forward_flips",
+            ident_if_snref="foo",
+        ).get_out_param_if(diag_layer)
+
+    # Non-strict mode returns None instead of raising
+    monkeypatch.setattr(odxtools.exceptions, "strict_mode", False)
+    assert IdentDesc(
+        diag_comm_snref="do_forward_flips",
+        ident_if_snref="foo",
+    ).get_out_param_if(diag_layer) is None
+    assert IdentDesc(
+        diag_comm_snref="do_forward_flips",
+        ident_if_snref="foo",
+        out_param_if_snpathref="num_flips_done.nested",
+    ).get_out_param_if(diag_layer) is None
+
+
+def test_out_param_if_of_later_response(monkeypatch: pytest.MonkeyPatch,
+                                        caplog: pytest.LogCaptureFixture) -> None:
+    diag_layer = load_pdx_file("./examples/somersault.pdx").ecus.somersault_lazy
+
+    def make_response(short_name: str, param_names: list[str]) -> Response:
+        return Response(
+            odx_id=OdxLinkId(f"resp.{short_name}", doc_frags),
+            short_name=short_name,
+            response_type=ResponseType.POSITIVE,
+            parameters=NamedItemList([
+                ValueParameter(short_name=x, dop_ref=OdxLinkRef("dop.dummy", doc_frags))
+                for x in param_names
+            ]),
+        )
+
+    responses = [
+        make_response("resp_a", ["status"]),
+        make_response("resp_b", ["status", "version"]),
+    ]
+    service = DiagService(
+        odx_id=OdxLinkId("svc.read_ident", doc_frags),
+        short_name="read_ident",
+        request_ref=OdxLinkRef("req.dummy", doc_frags),
+        pos_response_refs=[OdxLinkRef.from_id(x.odx_id) for x in responses],
+    )
+    service._positive_responses = NamedItemList(responses)
+    diag_layer.diag_comms.append(service)
+
+    def get_param(diag_comm: str, param: str) -> Any:
+        return IdentDesc(
+            diag_comm_snref=diag_comm,
+            ident_if_snref="foo",
+            out_param_if_snref=param,
+        ).get_out_param_if(diag_layer)
+
+    # only present in the second response
+    assert get_param("read_ident", "version") is responses[1].parameters.version
+    # present in both responses
+    assert get_param("read_ident", "status") is responses[0].parameters.status
+    # not present at all
+    with pytest.raises(OdxError):
+        get_param("read_ident", "unknown_param")
+
+    # in non-strict mode, each problem is only reported once
+    monkeypatch.setattr(odxtools.exceptions, "strict_mode", False)
+    for diag_comm, param in [("read_ident", "unknown_param"), ("unknown_comm", "version")]:
+        caplog.clear()
+        assert get_param(diag_comm, param) is None
+        assert len(caplog.records) == 1
