@@ -10,8 +10,8 @@ from typing import TextIO
 import can
 from typing_extensions import override
 
-from .candump import read_candump
 from .odxtypes import ByteSequence
+from .readcandump import read_candump
 
 
 class IsoTp(IntEnum):

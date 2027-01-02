@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 import pytest
 
-from odxtools.candump import parse_candump_line, read_candump
+from odxtools.readcandump import parse_candump_line, read_candump
 
 
 @pytest.mark.parametrize(
