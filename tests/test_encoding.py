@@ -1880,6 +1880,83 @@ class TestEncodeRequest(unittest.TestCase):
         self.assertIs(type(msg.coded_message), bytes)
         self.assertEqual(msg.coded_message, b"\x99\x00")
 
+    def test_table_key_with_bit_position(self) -> None:
+        uint4 = DataObjectProperty(
+            odx_id=OdxLinkId("dop.table_key_uint4", doc_frags),
+            short_name="table_key_uint4",
+            diag_coded_type=StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=4),
+            physical_type=PhysicalType(base_data_type=DataType.A_UINT32),
+            compu_method=IdenticalCompuMethod(
+                category=CompuCategory.IDENTICAL,
+                internal_type=DataType.A_UINT32,
+                physical_type=DataType.A_UINT32))
+        uint8 = DataObjectProperty(
+            odx_id=OdxLinkId("dop.table_key_uint8", doc_frags),
+            short_name="table_key_uint8",
+            diag_coded_type=StandardLengthType(base_data_type=DataType.A_UINT32, bit_length=8),
+            physical_type=PhysicalType(base_data_type=DataType.A_UINT32),
+            compu_method=IdenticalCompuMethod(
+                category=CompuCategory.IDENTICAL,
+                internal_type=DataType.A_UINT32,
+                physical_type=DataType.A_UINT32))
+        table_id = OdxLinkId("table.bit_position", doc_frags)
+        table = Table(
+            odx_id=table_id,
+            short_name="bit_position_table",
+            key_dop_ref=OdxLinkRef.from_id(uint4.odx_id),
+            table_rows_raw=[
+                TableRow(
+                    odx_id=OdxLinkId("table.bit_position.row1", doc_frags),
+                    short_name="row1",
+                    table_ref=OdxLinkRef.from_id(table_id),
+                    key_raw="5",
+                    dop_ref=OdxLinkRef.from_id(uint8.odx_id)),
+            ])
+
+        for key_first in (True, False):
+            key_param = TableKeyParameter(
+                odx_id=OdxLinkId(f"param.bit_pos_key_{key_first}", doc_frags),
+                short_name="key",
+                byte_position=0,
+                bit_position=4,
+                table_ref=OdxLinkRef.from_id(table_id))
+            low_nibble = ValueParameter(
+                short_name="low_nibble",
+                byte_position=0,
+                bit_position=0,
+                dop_ref=OdxLinkRef.from_id(uint4.odx_id))
+            data_param = TableStructParameter(
+                short_name="data",
+                byte_position=1,
+                table_key_ref=OdxLinkRef.from_id(key_param.odx_id))
+            params: list[Parameter] = ([key_param, low_nibble, data_param]
+                                       if key_first else [low_nibble, key_param, data_param])
+            req = Request(
+                odx_id=OdxLinkId(f"req.table_key_bit_pos_{key_first}", doc_frags),
+                short_name=f"req_table_key_bit_pos_{key_first}",
+                parameters=NamedItemList(params))
+            ecu = EcuVariant(
+                diag_layer_raw=EcuVariantRaw(
+                    variant_type=DiagLayerType.ECU_VARIANT,
+                    odx_id=OdxLinkId(f"dl.table_key_bit_pos_{key_first}", doc_frags),
+                    short_name=f"dl_table_key_bit_pos_{key_first}",
+                    diag_data_dictionary_spec=DiagDataDictionarySpec(
+                        data_object_props=NamedItemList([uint4, uint8]),
+                        tables=NamedItemList([table])),
+                    requests=NamedItemList([req])))
+            odxlinks = OdxLinkDatabase()
+            odxlinks.update(ecu._build_odxlinks())
+            ecu._resolve_odxlinks(odxlinks)
+            ecu._finalize_init(Database(), odxlinks)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", OdxWarning)
+                encoded = req.encode(low_nibble=0xA, data=("row1", 0x42))
+
+            self.assertEqual(encoded, b"\x5a\x42")
+            decoded = req.decode(encoded)
+            self.assertEqual(decoded, {"key": "row1", "low_nibble": 0xA, "data": ("row1", 0x42)})
+
 
 if __name__ == "__main__":
     unittest.main()
