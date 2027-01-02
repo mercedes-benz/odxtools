@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: MIT
 import asyncio
-import re
-import sys
 from collections.abc import AsyncGenerator, Iterable
 from enum import IntEnum
 from io import TextIOBase
@@ -13,6 +11,7 @@ import can
 from typing_extensions import override
 
 from .odxtypes import ByteSequence
+from .readcandump import read_candump
 
 
 class IsoTp(IntEnum):
@@ -41,11 +40,6 @@ def _get_address_prefixes(ext_addrs: int | list[int | None] | None,
 
 
 class IsoTpStateMachine:
-    can_normal_frame_re = re.compile(
-        "([a-zA-Z0-9_-]*) *([0-9A-Fa-f ]*) *\\[[0-9]+\\] *([ 0-9A-Fa-f]*)")
-    can_log_frame_re = re.compile("\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)#([0-9A-Fa-f]*)$")
-    can_fd_log_frame_re = re.compile(
-        "\\([0-9.]*\\) *([a-zA-Z0-9_-]*) ([0-9A-Fa-f]+)##[0-9A-Fa-f]([0-9A-Fa-f]*)$")
 
     def __init__(self,
                  can_rx_ids: int | list[int],
@@ -235,41 +229,9 @@ class IsoTpStateMachine:
         else:
             assert isinstance(bus, TextIOBase)
             # input is a file
-            while bus:
-                cur_line = bus.readline()
-                if cur_line == "":
-                    return
-
-                if m := self.can_normal_frame_re.match(cur_line.strip()):
-                    # frame_interface = m.group(1)
-                    frame_id = int(m.group(2), 16)
-
-                    frame_data_formatted = m.group(3).strip()
-                    frame_data = bytearray([int(x, 16) for x in frame_data_formatted.split()])
-
-                    for tmp in self.decode_rx_frame(frame_id, frame_data):
-                        yield tmp
-
-                elif (m := self.can_log_frame_re.match(
-                        cur_line.strip())) or (m := self.can_fd_log_frame_re.match(
-                            cur_line.strip())):
-                    # frame_interface = m.group(2)
-                    frame_id = int(m.group(2), 16)
-
-                    frame_data_formatted = m.group(3).strip()
-                    frame_data_list = [
-                        frame_data_formatted[i:i + 2]
-                        for i in range(0, len(frame_data_formatted), 2)
-                    ]
-                    frame_data = bytearray([int(x, 16) for x in frame_data_list])
-
-                    for tmp in self.decode_rx_frame(frame_id, frame_data):
-                        yield tmp
-
-                else:
-                    print(
-                        f"Warning: unrecognized frame format: '{cur_line.strip()}'",
-                        file=sys.stderr)
+            for frame_id, frame_data in read_candump(bus):
+                for tmp in self.decode_rx_frame(frame_id, frame_data):
+                    yield tmp
 
     def can_rx_id(self, telegram_idx: int) -> int:
         """Given a Telegram index, returns the CAN ID for receiving data.
