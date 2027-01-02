@@ -7,6 +7,7 @@ from .basicstructure import BasicStructure
 from .diagcomm import DiagComm
 from .diaglayers.diaglayer import DiagLayer
 from .diagservice import DiagService
+from .element import NamedElement
 from .exceptions import odxraise, odxrequire
 from .odxdoccontext import OdxDocContext
 from .odxlink import OdxLinkDatabase, OdxLinkId, resolve_snref
@@ -71,6 +72,12 @@ class IdentDesc:
         return resolve_snref(self.diag_comm_snref, diag_layer.diag_comms, DiagComm)
 
     def get_out_param_if(self, diag_layer: DiagLayer) -> Parameter | OutputParam | None:
+        """Return the parameter referenced by OUT-PARAM-IF-SN(PATH)REF.
+
+        For DIAG-SERVICEs, the parameter only needs to be present in
+        one of the positive responses. If multiple positive responses
+        exhibit it, the parameter of the first one is returned.
+        """
         if self.out_param_if_snref is not None:
             path_chunks = [self.out_param_if_snref]
         elif self.out_param_if_snpathref is not None:
@@ -81,34 +88,43 @@ class IdentDesc:
             return None
 
         diag_comm = self.get_diag_comm(diag_layer)
-        params: list[Parameter] | list[OutputParam]
+        if diag_comm is None:
+            # only possible in non-strict mode, already reported by resolve_snref()
+            return None
+
+        param_lists: list[list[Parameter] | list[OutputParam]]
         if isinstance(diag_comm, DiagService):
             if not diag_comm.positive_responses:
                 odxraise(f"DIAG-SERVICE '{diag_comm.short_name}' has no positive responses")
                 return None
-            params = list(diag_comm.positive_responses[0].parameters)
+            param_lists = [list(resp.parameters) for resp in diag_comm.positive_responses]
         elif isinstance(diag_comm, SingleEcuJob):
-            params = list(diag_comm.output_params)
+            param_lists = [list(diag_comm.output_params)]
         else:
             odxraise(f"IDENT-DESC references unsupported DIAG-COMM type {type(diag_comm).__name__}")
             return None
 
-        for idx, chunk in enumerate(path_chunks):
-            param = resolve_snref(chunk, params)
-            if idx == len(path_chunks) - 1:
-                if not isinstance(param, (Parameter, OutputParam)):
-                    odxraise(f"Reference '{chunk}' points to a {type(param).__name__} "
-                             f"object while expecting Parameter or OutputParam")
-                    return None
+        path = ".".join(path_chunks)
+        error_msg = f"Cannot resolve OUT-PARAM-IF '{path}' of DIAG-COMM '{diag_comm.short_name}'"
+        for params in param_lists:
+            param: NamedElement | None = None
+            for idx, chunk in enumerate(path_chunks):
+                if idx > 0:
+                    dop = getattr(param, "dop", None)
+                    if not isinstance(dop, BasicStructure):
+                        error_msg = (f"Cannot resolve OUT-PARAM-IF '{path}': odxtools currently "
+                                     f"only supports structures as the DOP of parameter "
+                                     f"'{path_chunks[idx - 1]}', got {type(dop).__name__}")
+                        param = None
+                        break
+                    params = list(dop.parameters)
+
+                param = resolve_snref(chunk, params, NamedElement, lenient=True)
+                if param is None:
+                    break
+
+            if isinstance(param, (Parameter, OutputParam)):
                 return param
 
-            dop = getattr(param, "dop", None)
-            if not isinstance(dop, BasicStructure):
-                odxraise(f"Expected parameter '{chunk}' to have a BasicStructure DOP "
-                         f"when resolving '{self.out_param_if_snpathref}', "
-                         f"got {type(dop).__name__}")
-                return None
-            params = list(dop.parameters)
-
-        odxraise(f"Could not resolve OUT-PARAM-IF path '{self.out_param_if_snpathref}'")
+        odxraise(error_msg)
         return None

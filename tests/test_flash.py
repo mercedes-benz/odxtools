@@ -552,3 +552,54 @@ def test_resolve_flash_diag_comm_and_out_param_snrefs(monkeypatch: pytest.Monkey
         ident_if_snref="foo",
         out_param_if_snpathref="num_flips_done.nested",
     ).get_out_param_if(diag_layer) is None
+
+
+def test_out_param_if_of_later_response(monkeypatch: pytest.MonkeyPatch,
+                                        caplog: pytest.LogCaptureFixture) -> None:
+    diag_layer = load_pdx_file("./examples/somersault.pdx").ecus.somersault_lazy
+
+    def make_response(short_name: str, param_names: list[str]) -> Response:
+        return Response(
+            odx_id=OdxLinkId(f"resp.{short_name}", doc_frags),
+            short_name=short_name,
+            response_type=ResponseType.POSITIVE,
+            parameters=NamedItemList([
+                ValueParameter(short_name=x, dop_ref=OdxLinkRef("dop.dummy", doc_frags))
+                for x in param_names
+            ]),
+        )
+
+    responses = [
+        make_response("resp_a", ["status"]),
+        make_response("resp_b", ["status", "version"]),
+    ]
+    service = DiagService(
+        odx_id=OdxLinkId("svc.read_ident", doc_frags),
+        short_name="read_ident",
+        request_ref=OdxLinkRef("req.dummy", doc_frags),
+        pos_response_refs=[OdxLinkRef.from_id(x.odx_id) for x in responses],
+    )
+    service._positive_responses = NamedItemList(responses)
+    diag_layer.diag_comms.append(service)
+
+    def get_param(diag_comm: str, param: str) -> Any:
+        return IdentDesc(
+            diag_comm_snref=diag_comm,
+            ident_if_snref="foo",
+            out_param_if_snref=param,
+        ).get_out_param_if(diag_layer)
+
+    # only present in the second response
+    assert get_param("read_ident", "version") is responses[1].parameters.version
+    # present in both responses
+    assert get_param("read_ident", "status") is responses[0].parameters.status
+    # not present at all
+    with pytest.raises(OdxError):
+        get_param("read_ident", "unknown_param")
+
+    # in non-strict mode, each problem is only reported once
+    monkeypatch.setattr(odxtools.exceptions, "strict_mode", False)
+    for diag_comm, param in [("read_ident", "unknown_param"), ("unknown_comm", "version")]:
+        caplog.clear()
+        assert get_param(diag_comm, param) is None
+        assert len(caplog.records) == 1
