@@ -1929,9 +1929,8 @@ class TestEncodeRequest(unittest.TestCase):
                 short_name="data",
                 byte_position=1,
                 table_key_ref=OdxLinkRef.from_id(key_param.odx_id))
-            params: list[Parameter] = (
-                [key_param, low_nibble, data_param]
-                if key_first else [low_nibble, key_param, data_param])
+            params: list[Parameter] = ([key_param, low_nibble, data_param]
+                                       if key_first else [low_nibble, key_param, data_param])
             req = Request(
                 odx_id=OdxLinkId(f"req.table_key_bit_pos_{key_first}", doc_frags),
                 short_name=f"req_table_key_bit_pos_{key_first}",
